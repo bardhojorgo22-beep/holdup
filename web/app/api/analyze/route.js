@@ -97,7 +97,9 @@ export async function POST(req) {
   const rank = { safe: 0, caution: 1, danger: 2 };
   let verdict = ai?.verdict || ruleVerdict;
   let disagreement = false;
-  if (ai && ruleScore >= Rules.THRESHOLDS.danger && ai.verdict === "safe") {
+  if (ai && trusted && ai.verdict === "safe") {
+    verdict = "safe"; // well-known site and the AI agrees: never scare people on Google/YouTube
+  } else if (ai && ruleScore >= Rules.THRESHOLDS.danger && ai.verdict === "safe") {
     verdict = "caution"; // strong rule hit; don't let the AI wave it through
     disagreement = true;
   }

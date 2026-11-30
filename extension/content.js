@@ -78,6 +78,7 @@
   async function scanPage() {
     if (!S.enabled || overlayOpen || scanned) return;
     if (sessionStorage.getItem("holdup-ok-" + location.hostname)) return;
+    if (R.isTrusted(location.hostname)) return; // well-known sites (Google, YouTube…): search results talk about scams all the time
     const f = pageFeatures();
     const u = R.analyzeUrl(location.href);
     const p = R.analyzePage(f);
@@ -170,7 +171,8 @@
     mount();
     const t = T();
     const danger = res.verdict === "danger";
-    const ai = res.ai;
+    // If the AI said "safe" but the rules still raised the alarm, don't show the AI's reassuring text next to a warning.
+    const ai = res.ai && res.ai.verdict !== "safe" ? res.ai : null;
     const title = danger ? t.dangerTitle : t.cautionTitle;
     const sub = (ai && ai.explanation) ||
       (danger ? (kind === "link" ? t.dangerLink : t.dangerPage) : (kind === "link" ? t.cautionLink : t.cautionPage));

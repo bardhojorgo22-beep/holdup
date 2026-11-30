@@ -35,6 +35,50 @@
     vodafone: ["vodafone.al", "vodafone.com"],
   };
 
+  // Popular sites people get sent fake copies of (name -> real websites).
+  // Used to catch addresses that are one or two letters off, e.g. 1337xx.to, paypall.com, steamcommunlty.com
+  const POPULAR = {
+    google: ["google.com"], youtube: ["youtube.com"], facebook: ["facebook.com"], instagram: ["instagram.com"],
+    whatsapp: ["whatsapp.com"], amazon: ["amazon.com", "amazon.de", "amazon.it", "amazon.co.uk"], paypal: ["paypal.com"],
+    apple: ["apple.com"], microsoft: ["microsoft.com"], netflix: ["netflix.com"], linkedin: ["linkedin.com"],
+    twitter: ["twitter.com"], tiktok: ["tiktok.com"], reddit: ["reddit.com"], wikipedia: ["wikipedia.org"],
+    github: ["github.com"], yahoo: ["yahoo.com"], outlook: ["outlook.com"], ebay: ["ebay.com"],
+    spotify: ["spotify.com"], discord: ["discord.com", "discord.gg"], steampowered: ["steampowered.com"],
+    steamcommunity: ["steamcommunity.com"], roblox: ["roblox.com"], epicgames: ["epicgames.com"],
+    binance: ["binance.com"], coinbase: ["coinbase.com"], metamask: ["metamask.io"], dropbox: ["dropbox.com"],
+    adobe: ["adobe.com"], telegram: ["telegram.org"], snapchat: ["snapchat.com"], twitch: ["twitch.tv"],
+    aliexpress: ["aliexpress.com"], temu: ["temu.com"], shein: ["shein.com"],
+    airbnb: ["airbnb.com"], fedex: ["fedex.com"], wellsfargo: ["wellsfargo.com"],
+    revolut: ["revolut.com"], icloud: ["icloud.com"], gmail: ["gmail.com"], "1337x": ["1337x.to"],
+    thepiratebay: ["thepiratebay.org"], raiffeisen: ["raiffeisen.al"], vodafone: ["vodafone.al", "vodafone.com"],
+  };
+
+  // How many single-letter edits (add, remove, change, swap) turn a into b
+  function editDistance(a, b) {
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++)
+      for (let j = 1; j <= b.length; j++) {
+        d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
+    return d[a.length][b.length];
+  }
+
+  function copycatOf(reg) {
+    const label = reg.split(".")[0];
+    if (label.length < 5) return null;
+    for (const [name, real] of Object.entries(POPULAR)) {
+      if (real.includes(reg)) return null; // it IS the real one
+    }
+    for (const [name, real] of Object.entries(POPULAR)) {
+      if (name.length < 5) continue;
+      const dist = editDistance(label, name);
+      if (dist === 0 || dist <= (name.length >= 9 ? 2 : 1)) return { name, real: real[0], dist };
+    }
+    return null;
+  }
+
   const SUSPICIOUS_TLDS = [
     "zip", "mov", "xyz", "top", "click", "country", "gq", "tk", "ml", "cf", "ga",
     "work", "rest", "loan", "support", "cam", "icu", "buzz", "monster", "sbs", "cfd",
@@ -160,6 +204,19 @@ const TWO_PART_TLDS = [
           `Kjo lidhje flet për ${cap(brand)} dhe hyrje në llogari, por të çon në një faqe tjetër.`));
         break;
       }
+    }
+
+    // Copycat: one or two letters away from a popular site (or same name, different ending)
+    if (!signals.some((x) => x.id.startsWith("lookalike_") || x.id.startsWith("brand_in_fake_domain_")) && !isTrusted(host)) {
+      const cc = copycatOf(reg);
+      if (cc)
+        signals.push(sig("copycat_" + cc.name, cc.dist === 0 ? 25 : 55,
+          cc.dist === 0
+            ? `This website copies the name of "${cc.real}" but is a different website. Copies of popular sites often spread viruses.`
+            : `This address is a copy of "${cc.real}" with ${cc.dist === 1 ? "one letter" : "two letters"} changed. Fake copies of popular sites often spread viruses or steal accounts.`,
+          cc.dist === 0
+            ? `Kjo faqe kopjon emrin e "${cc.real}" por është faqe tjetër.`
+            : `Kjo adresë është kopje e "${cc.real}" me ${cc.dist === 1 ? "një shkronjë" : "dy shkronja"} të ndryshuar.`));
     }
 
     if (SUSPICIOUS_TLDS.includes(tld))
@@ -322,7 +379,7 @@ const TWO_PART_TLDS = [
   // 0-24 fine, 25-59 suspicious (ask AI), 60+ dangerous
   const THRESHOLDS = { suspicious: 25, danger: 60 };
 
-  const api = { analyzeUrl, analyzePage, analyzeFileName, registrableDomain, isTrusted, THRESHOLDS };
+  const api = { analyzeUrl, analyzePage, analyzeFileName, registrableDomain, isTrusted, THRESHOLDS, editDistance };
   root.HoldUpRules = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
