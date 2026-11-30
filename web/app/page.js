@@ -36,9 +36,9 @@ export default function Home() {
             <a className="btn" href="/practice">🎓 Play Spot the Scam</a>
           </div>
           <div className="stats">
+            <div><b>96%</b><span>of live phishing caught*</span></div>
+            <div><b>50/50</b><span>flagged by the full check*</span></div>
             <div><b>~1.5s</b><span>AI check</span></div>
-            <div><b>0</b><span>pages recorded</span></div>
-            <div><b>6</b><span>ways it protects you</span></div>
           </div>
         </div>
         <div className="mock" aria-label="Example of the HoldUp warning screen">
@@ -87,6 +87,29 @@ export default function Home() {
       <section>
         <h2>Check a link right now</h2>
         <Checker />
+      </section>
+
+      <section id="results">
+        <h2>Tested on real, live scams</h2>
+        <p style={{ color: "var(--muted)", marginTop: 0 }}>
+          On 30 Nov 2026 we ran HoldUp against live phishing sites from the public OpenPhish feed and popular websites from
+          Google&apos;s Chrome UX Report top-1000 list.
+        </p>
+        <div className="tablewrap">
+          <table className="results">
+            <thead><tr><th>Test</th><th>Phishing caught</th><th>Normal sites warned</th></tr></thead>
+            <tbody>
+              <tr><td>Full check: address, page, website age, AI (50 + 50 sites)</td><td><b>50 / 50</b></td><td>12 / 50: 9 gambling, piracy or adult sites; 0 STOPs on ordinary sites</td></tr>
+              <tr><td>The extension as you install it (same 100)</td><td><b>48 / 50 (96%)</b></td><td>3 / 50, all piracy or adult sites</td></tr>
+              <tr><td>Safety rules alone, address only (300 + 300)</td><td>81% sent for a full check</td><td>0 STOPs; 2.7% get a quiet background check</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="meta" style={{ fontSize: 14 }}>
+          *Small sample from one day. Before this test our rules caught only 4% of real phishing addresses; what we learned
+          (scams hide on free website builders with random names) is now built in. The 2 misses had no clues in the address
+          or text. Method and data: <a href="https://github.com/bardhojorgo22-beep/holdup/tree/main/eval">eval/ on GitHub</a>.
+        </p>
       </section>
 
       <section id="how">

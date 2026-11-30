@@ -96,7 +96,10 @@
     const u = R.analyzeUrl(location.href);
     const p = R.analyzePage(f);
     const score = Math.min(100, u.score + p.score);
-    if (score < R.THRESHOLDS.suspicious) return;
+    // Pages on free website builders always get a quiet background check: in our test on live phishing,
+    // that's where most scam pages were hiding just under the threshold.
+    const freeHosted = u.signals.some((x) => x.id === "free_hosting");
+    if (score < R.THRESHOLDS.suspicious && !freeHosted) return;
     scanned = true;
 
     // Checked quietly in the background: you only see something if there's a problem.

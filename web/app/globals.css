@@ -142,3 +142,8 @@ mark.clue { background: #ffde3b; color: #111; padding: 0 3px; border-radius: 4px
 .mocktools { display: flex; gap: 8px; justify-content: center; margin-top: 10px; font-size: 13px; font-weight: 700; }
 .mocktools span { background: rgba(0,0,0,.25); padding: 6px 10px; border-radius: 10px; }
 @media (max-width: 820px) { .hero2 { grid-template-columns: 1fr; } .mock { transform: none; } .nav a { margin-left: 12px; font-size: 14px; } }
+
+.tablewrap { overflow-x: auto; }
+table.results { width: 100%; border-collapse: collapse; font-size: 16px; }
+table.results th, table.results td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.results th { color: var(--muted); font-size: 14px; font-weight: 700; }

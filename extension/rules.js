@@ -230,7 +230,7 @@ const TWO_PART_TLDS = [
     if (!signals.some((x) => x.id.startsWith("lookalike_") || x.id.startsWith("brand_in_fake_domain_")) && !isTrusted(host)) {
       const cc = copycatOf(reg);
       if (cc)
-        signals.push(sig("copycat_" + cc.name, cc.dist === 0 ? (host.includes(cc.name + ".com.") ? 35 : 15) : cc.extra ? 30 : 55,
+        signals.push(sig("copycat_" + cc.name, cc.dist === 0 ? (host.includes(cc.name + ".com.") ? 35 : 25) : cc.extra ? 30 : 55,
           cc.dist === 0
             ? `This website uses the name "${cc.name}" with a different ending than the real "${cc.real}". It may be a copy.`
             : cc.extra
