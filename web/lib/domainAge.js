@@ -1,29 +1,63 @@
-// Looks up when a website name was registered (public RDAP data, no key needed).
+// Looks up when a website name was registered, using the official public registries (RDAP, no key needed).
 // Brand-new websites are one of the strongest scam signals.
+//
+// We ask IANA which registry runs each ending (.com, .top, ...) and query that registry directly.
+// rdap.org is only a fallback (it often blocks cloud servers).
 
 const cache = new Map();
+let bootstrap = null; // { tld: baseUrl }
+let bootstrapAt = 0;
+
+async function registryFor(tld) {
+  if (!bootstrap || Date.now() - bootstrapAt > 86400000) {
+    try {
+      const res = await fetch("https://data.iana.org/rdap/dns.json", { signal: AbortSignal.timeout(3000) });
+      const data = await res.json();
+      const map = {};
+      for (const [tlds, urls] of data.services) {
+        const base = urls.find((u) => u.startsWith("https")) || urls[0];
+        for (const t of tlds) map[t.toLowerCase()] = base.endsWith("/") ? base : base + "/";
+      }
+      bootstrap = map;
+      bootstrapAt = Date.now();
+    } catch {
+      return null;
+    }
+  }
+  return bootstrap[tld] || null;
+}
+
+async function lookup(url) {
+  const res = await fetch(url, {
+    signal: AbortSignal.timeout(3500),
+    headers: { accept: "application/rdap+json, application/json" },
+    redirect: "follow",
+  });
+  if (res.status === 404) return -1;
+  if (!res.ok) throw new Error("rdap " + res.status);
+  const data = await res.json();
+  const reg = (data.events || []).find((e) => e.eventAction === "registration");
+  if (!reg?.eventDate) return null;
+  return Math.floor((Date.now() - new Date(reg.eventDate).getTime()) / 86400000);
+}
 
 export async function domainAgeDays(domain) {
-  if (!domain || /^\d+\.\d+\.\d+\.\d+$/.test(domain)) return null;
+  if (!domain || /^\d+\.\d+\.\d+\.\d+$/.test(domain) || domain.split(".").length > 2 && /\.(vercel\.app|netlify\.app|github\.io|pages\.dev|web\.app|herokuapp\.com|blogspot\.com|onrender\.com)$/.test(domain)) {
+    return null; // free-hosting subdomains have no registry record of their own
+  }
   if (cache.has(domain)) return cache.get(domain);
 
   let days = null;
-  try {
-    const res = await fetch(`https://rdap.org/domain/${encodeURIComponent(domain)}`, {
-      signal: AbortSignal.timeout(3500),
-      headers: { accept: "application/rdap+json" },
-    });
-    if (res.status === 404) {
-      days = -1; // not registered at all
-    } else if (res.ok) {
-      const data = await res.json();
-      const reg = (data.events || []).find((e) => e.eventAction === "registration");
-      if (reg?.eventDate) {
-        days = Math.floor((Date.now() - new Date(reg.eventDate).getTime()) / 86400000);
-      }
+  const tld = domain.split(".").pop();
+  const base = await registryFor(tld);
+  const urls = [base && `${base}domain/${encodeURIComponent(domain)}`, `https://rdap.org/domain/${encodeURIComponent(domain)}`].filter(Boolean);
+  for (const u of urls) {
+    try {
+      days = await lookup(u);
+      break;
+    } catch (e) {
+      console.warn("Website age lookup failed:", u, e.message);
     }
-  } catch {
-    days = null; // lookup failed: unknown, not suspicious by itself
   }
   cache.set(domain, days);
   return days;
