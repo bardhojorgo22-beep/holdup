@@ -49,7 +49,7 @@
       onSafe: closeOverlay,
       onContinue: () => { closeOverlay(); allowOnce.add(href); go(href, newTab, a); },
     };
-    send({ type: "blocked" });
+    send({ type: "blocked", host: quick.host, kind: isDownload ? "download" : "link" });
     showWarning(ruleRes, opts);
     send({ type: "analyze", url: href, linkText, preview: !isDownload }).then((res) => {
       if (!res || !overlayOpen) return;
@@ -100,7 +100,7 @@
     const res = await send({ type: "analyze", url: location.href, page: { ...f, screenshot: shot || undefined } });
     if (!res || res.verdict === "safe") { sessionStorage.setItem(pageKey, "1"); return; } // only THIS page, not the whole site
     if (overlayOpen) return;
-    send({ type: "blocked" });
+    send({ type: "blocked", host: location.hostname, kind: res.ai?.scamType && res.ai.scamType !== "none" ? res.ai.scamType : "page" });
     showWarning(res, {
       kind: "page",
       host: location.hostname,
@@ -135,7 +135,7 @@
       el.focus();
       return;
     }
-    send({ type: "blocked" });
+    send({ type: "blocked", host: location.hostname, kind: "password" });
     showWarning(res, {
       kind: "password",
       host: location.hostname,
@@ -157,6 +157,7 @@
     document.addEventListener("keydown", trapKeys, true);
   }
   function closeOverlay() {
+    try { speechSynthesis.cancel(); } catch {}
     if (host) host.remove();
     host = root = null;
     overlayOpen = false;
@@ -214,6 +215,10 @@
       ${todo ? `<p class="todo">👉 ${esc(todo)}</p>` : ""}
       ${reasons.length ? `<div class="why"><b>${esc(t.why)}</b><ul>${reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>` : ""}
       <button class="safe">${esc(kind === "link" || kind === "file" ? t.stayHere.toUpperCase() : t.goBack)}</button>
+      <div class="tools">
+        <button class="tool speak">🔊 ${esc(t.readAloud)}</button>
+        ${kind === "page" || kind === "password" ? `<button class="tool xray">🔍 ${esc(t.showTricks)}</button>` : ""}
+      </div>
       ${fam}
       <button class="cont">${esc(t.continueAnyway)}</button>
       <div class="meta">HoldUp · ${esc(meta)}</div>`;
@@ -222,6 +227,10 @@
     safeBtn.onclick = onSafe;
     escAction = onSafe;
     setTimeout(() => safeBtn.focus(), 30);
+    const spoken = [title, sub, todo, reasons.length ? t.why + " " + reasons.join(". ") : ""].filter(Boolean).join(". ");
+    root.querySelector(".speak").onclick = () => speak(spoken);
+    const xBtn = root.querySelector(".xray");
+    if (xBtn) xBtn.onclick = () => { speechSynthesis.cancel(); closeOverlay(); xray(res, () => { clearXray(); onSafe(); }, () => { clearXray(); showWarning(res, { kind, host: siteHost, onSafe, onContinue }); }); };
     const famBtn = root.querySelector(".fam");
     if (famBtn) famBtn.onclick = () => send({ type: "family", host: siteHost, url: res.url });
     let armed = false;
@@ -230,6 +239,94 @@
       if (!armed) { armed = true; cont.textContent = t.reallySure; cont.classList.add("armed"); return; }
       onContinue();
     };
+  }
+
+  // ---------- Read it to me ----------
+  function speak(text) {
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text.replace(/[✋⚠️👉🔒]/g, ""));
+      u.rate = 0.92;
+      u.lang = S.lang === "sq" ? "sq-AL" : "en-US";
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+
+  // ---------- Scam X-ray: highlight the tricks on the real page ----------
+  let xrayParts = [];
+  function clearXray() {
+    for (const p of xrayParts) p();
+    xrayParts = [];
+  }
+  function findElementWithText(needle) {
+    const n = needle.toLowerCase().replace(/\s+/g, " ").trim().slice(0, 80);
+    if (n.length < 4) return null;
+    let best = null, bestLen = Infinity;
+    for (const el of document.body.querySelectorAll("*")) {
+      if (/^(SCRIPT|STYLE|NOSCRIPT|HTML|BODY)$/.test(el.tagName)) continue;
+      const txt = (el.innerText || "").toLowerCase().replace(/\s+/g, " ");
+      if (txt.length < bestLen && txt.includes(n)) { best = el; bestLen = txt.length; } // smallest element holding the words
+    }
+    return best;
+  }
+  function xray(res, onSafe, onBack) {
+    const t = T();
+    const flags = (res.ai?.redFlags || []).slice(0, 4);
+    const items = flags.length ? flags : (res.signals || []).slice(0, 4).map((s) => ({ flag: s.text, evidence: "", kind: "other" }));
+    const cardRe = /(cc-number|cc-csc|card.?num|cardnumber|cvv|cvc|numri i kartës|kartës)/i;
+    const addMark = (el, n) => {
+      if (!el) return false;
+      const old = el.getAttribute("style") || "";
+      el.style.outline = "4px solid #ff2d2d";
+      el.style.outlineOffset = "3px";
+      el.style.borderRadius = el.style.borderRadius || "4px";
+      el.style.boxShadow = "0 0 0 9999px rgba(0,0,0,0)";
+      const r = el.getBoundingClientRect();
+      const b = document.createElement("div");
+      b.textContent = n;
+      b.style.cssText = `position:absolute;z-index:2147483646;left:${r.left + scrollX - 16}px;top:${r.top + scrollY - 16}px;width:32px;height:32px;border-radius:50%;background:#ff2d2d;color:#fff;font:900 18px/32px system-ui,sans-serif;text-align:center;box-shadow:0 3px 10px rgba(0,0,0,.35);pointer-events:none`;
+      document.body.appendChild(b);
+      xrayParts.push(() => { el.setAttribute("style", old); b.remove(); });
+      return true;
+    };
+    let first = null;
+    items.forEach((f, i) => {
+      const n = String(i + 1);
+      let el = null;
+      if (f.kind === "asks_password") el = document.querySelector('input[type="password"]');
+      else if (f.kind === "asks_card")
+        el = [...document.querySelectorAll("input")].find((x) => cardRe.test([x.name, x.id, x.placeholder, x.autocomplete, x.getAttribute("aria-label")].join(" ")));
+      if (!el && f.evidence) el = findElementWithText(f.evidence);
+      if (addMark(el, n) && !first) first = el;
+      f._where = el ? "" : (f.kind === "address" ? t.lookAddress : "");
+    });
+    if (first) first.scrollIntoView({ behavior: "smooth", block: "center" });
+
+    // A see-through shield stops typing or clicking on the page while you look; a panel explains each number.
+    const shield = document.createElement("div");
+    shield.style.cssText = "position:fixed;inset:0;z-index:2147483645;background:rgba(0,0,0,.08);cursor:not-allowed";
+    document.documentElement.appendChild(shield);
+    const panelHost = document.createElement("div");
+    panelHost.style.cssText = "position:fixed;right:18px;bottom:18px;z-index:2147483647;max-width:420px";
+    const pr = panelHost.attachShadow({ mode: "closed" });
+    pr.innerHTML = `<style>
+      .p{background:#111;color:#fff;border:3px solid #ff2d2d;border-radius:16px;padding:16px 18px;font-family:system-ui,"Segoe UI",Arial,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.45)}
+      h3{margin:0 0 8px;font-size:20px} ol{margin:0;padding-left:0;list-style:none} li{display:flex;gap:10px;margin:8px 0;font-size:16px;line-height:1.35}
+      .n{flex:0 0 26px;height:26px;border-radius:50%;background:#ff2d2d;font-weight:900;text-align:center;line-height:26px}
+      .w{display:block;color:#ffb3b3;font-size:13px}
+      .row{display:flex;gap:8px;margin-top:12px} button{font:inherit;font-weight:800;border:0;border-radius:10px;padding:10px 14px;cursor:pointer}
+      .safe{background:#fff;color:#111;flex:1}.back{background:#333;color:#fff}
+    </style>
+    <div class="p" role="dialog" aria-label="${esc(t.tricksTitle)}">
+      <h3>🔍 ${esc(t.tricksTitle)}</h3>
+      <ol>${items.map((f, i) => `<li><span class="n">${i + 1}</span><span>${esc(f.flag)}${f._where ? `<span class="w">${esc(f._where)}</span>` : ""}</span></li>`).join("")}</ol>
+      <div class="row"><button class="safe">${esc(t.goBack)}</button><button class="back">${esc(t.backToWarning)}</button></div>
+    </div>`;
+    document.documentElement.appendChild(panelHost);
+    xrayParts.push(() => { shield.remove(); panelHost.remove(); });
+    pr.querySelector(".safe").onclick = onSafe;
+    pr.querySelector(".back").onclick = onBack;
+    speak(t.tricksTitle + ". " + items.map((f, i) => `${i + 1}. ${f.flag}`).join(". "));
   }
 
   function esc(s) {
@@ -258,6 +355,9 @@
     .safe { background: #fff; color: #111; font-size: 28px; font-weight: 900; padding: 22px 44px; border-radius: 18px;
       box-shadow: 0 8px 0 rgba(0,0,0,.25); min-width: min(560px, 90vw); }
     .safe:focus { outline: 5px solid #ffe14d; outline-offset: 4px; }
+    .tools { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; justify-content: center; }
+    .tool { background: rgba(0,0,0,.28); color: #fff; font-size: 18px; font-weight: 800; padding: 12px 20px; border-radius: 14px; }
+    .tool:hover { background: rgba(0,0,0,.4); }
     .fam { margin-top: 16px; background: #1fa855; color: #fff; font-size: 22px; font-weight: 800; padding: 16px 30px; border-radius: 14px; }
     .cont { margin-top: 26px; background: none; color: rgba(255,255,255,.75); font-size: 15px; text-decoration: underline; max-width: 640px; }
     .cont.armed { color: #fff; font-size: 17px; font-weight: 700; background: rgba(0,0,0,.3); padding: 10px 14px; border-radius: 10px; text-decoration: none; }

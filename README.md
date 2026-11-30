@@ -39,6 +39,16 @@ or message to HoldUp straight from WhatsApp, Messages or the Gallery. most scams
 can help. Upload a screenshot: vision AI reads the message and lists every link, and **every link is then checked by
 the same safety rules + website-age lookup**. If a link is dangerous, the message is marked dangerous even if the AI missed it.
 
+**Explains and teaches:**
+- **Read it to me:** every warning can read itself aloud.
+- **Scam X-ray ("Show me the tricks"):** highlights the exact lies on the real page with numbered red labels
+  (the AI must copy its evidence word-for-word, which is what makes this possible).
+- **Spot the Scam (`/practice`):** a 10-round game with real-looking texts, emails and pop-ups; afterwards the AI
+  writes new rounds (made-up brands only) so practice never runs out.
+- **Family report:** one tap sends a relative a WhatsApp summary of what HoldUp stopped this week. The history is
+  kept only on the computer.
+- **Right-click "Is this link safe?"** to check anything on purpose.
+
 ## Responsible AI
 - **No screen recording, no browsing history.** Only the link being clicked / the page being viewed is checked,
   and the AI is only called when the rules already found something. A screenshot of the page is taken only in

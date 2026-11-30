@@ -23,10 +23,11 @@ const SCHEMA = {
       items: {
         type: "OBJECT",
         properties: {
-          flag: { type: "STRING", description: "Plain-language red flag" },
+          kind: { type: "STRING", enum: ["address", "urgency", "asks_password", "asks_card", "asks_money", "fake_brand", "threat", "prize", "download", "phone_call", "other"] },
+          flag: { type: "STRING", description: "Specific plain-language red flag" },
           evidence: { type: "STRING", description: "Exact text, address or fact from the input that proves it" },
         },
-        required: ["flag", "evidence"],
+        required: ["kind", "flag", "evidence"],
       },
     },
   },
@@ -40,6 +41,10 @@ Decide if this website is safe, needs caution, or is dangerous.
 
 RULES:
 - Only use the evidence below. Every red flag MUST quote evidence from the input. Never invent facts.
+- Red flags must be SPECIFIC and name the actual thing, max 15 words each, max 3, most important first.
+  Good: "The address is paypa1-login.com, not paypal.com" / "It asks for your card number and CVV" / "It says your account closes in 24 hours".
+  Bad (never write these): "Suspicious website", "Looks unsafe", "Suspicious link", "Official-sounding words".
+- "evidence" must be copied EXACTLY, letter for letter, from the input (max 12 words) so it can be highlighted on the page. For address flags, use the address.
 - If evidence is weak or missing, answer "caution", not "danger".
 - A well-known official website (e.g. the real bank's own domain) is "safe" even if it has a login form.
 - Write for a 70-year-old: short, calm but firm, no technical words (don't say phishing, domain, URL, malware; say "fake website", "website address", "harmful program").
@@ -134,10 +139,11 @@ const VISION_SCHEMA = {
       items: {
         type: "OBJECT",
         properties: {
+          kind: { type: "STRING", enum: ["address", "urgency", "asks_password", "asks_card", "asks_money", "fake_brand", "threat", "prize", "download", "phone_call", "other"] },
           flag: { type: "STRING" },
           evidence: { type: "STRING", description: "Exact words copied from the screenshot" },
         },
-        required: ["flag", "evidence"],
+        required: ["kind", "flag", "evidence"],
       },
     },
     links: {
@@ -161,6 +167,10 @@ Decide if it is a scam.
 
 RULES:
 - Read all of the message. Every red flag MUST quote the exact words from it as evidence. Never invent anything.
+- Red flags must be SPECIFIC and name the actual thing, max 15 words each, max 3, most important first.
+  Good: "The address is paypa1-login.com, not paypal.com" / "It asks for your card number and CVV" / "It says your account closes in 24 hours".
+  Bad (never write these): "Suspicious website", "Looks unsafe", "Suspicious link", "Official-sounding words".
+- "evidence" must be copied EXACTLY, letter for letter, from the input (max 12 words) so it can be highlighted on the page. For address flags, use the address.
 - Copy every web address you can see EXACTLY as written (do not fix spelling; spelling tricks are evidence).
 - Common scams: fake bank/delivery/tax messages with links, "Hi Mum/Dad I lost my phone, send money", prize/lottery, crypto investment, fake job, "your account is locked", fake invoices.
 - A normal personal message or a real company notice with no request for money, codes, passwords or clicking is "safe".
@@ -180,6 +190,10 @@ Decide if this EMAIL is safe, needs caution, or is a scam.
 
 RULES:
 - Only use the evidence below. Every red flag MUST quote exact words, the sender address or a link from the email. Never invent anything.
+- Red flags must be SPECIFIC and name the actual thing, max 15 words each, max 3, most important first.
+  Good: "The address is paypa1-login.com, not paypal.com" / "It asks for your card number and CVV" / "It says your account closes in 24 hours".
+  Bad (never write these): "Suspicious website", "Looks unsafe", "Suspicious link", "Official-sounding words".
+- "evidence" must be copied EXACTLY, letter for letter, from the input (max 12 words) so it can be highlighted on the page. For address flags, use the address.
 - The sender's real address matters more than the name shown. A real company's own address with normal content is "safe".
 - If evidence is weak, answer "caution", not "danger".
 - Write for a 70-year-old: short, calm, firm, no technical words. English.
@@ -195,4 +209,25 @@ Body:
 ${String(text || "").slice(0, 5000)}
 """`;
   return runWithFallback([{ text: prompt }], SCHEMA, 22000);
+}
+
+// ---- Practice: AI writes a new training example ----
+const PRACTICE_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    from: { type: "STRING", description: "Sender as it would appear (name, number or 'Name <address>')" },
+    text: { type: "STRING", description: "The message, 1-4 sentences" },
+    context: { type: "STRING", description: "Optional one-line situation, e.g. 'You are logging in to your bank right now.' Empty if not needed." },
+    clue: { type: "STRING", description: "For a scam: the single most telling words, copied EXACTLY from text or from. Empty for a real message." },
+    why: { type: "STRING", description: "2 short sentences for a 70-year-old: why it is (or isn't) a scam and what to do." },
+  },
+  required: ["from", "text", "context", "clue", "why"],
+};
+
+export async function askPractice({ wantScam, topic, channel }) {
+  const prompt = `Write ONE realistic ${channel === "sms" ? "text message" : channel === "email" ? "email" : "WhatsApp message"} about "${topic}" for a scam-spotting practice game for older people.
+It must be ${wantScam ? "a SCAM, using one or two classic tricks (urgency, fake sender, strange link, request for money/codes/passwords, too-good-to-be-true)" : "a REAL, harmless message that might look a little worrying at first but has no scam signs"}.
+Safety rules: use ONLY made-up company names (never real brands), fictional phone numbers in the 555 range, and links ending in .top, .xyz or .example. No real people.
+Keep it believable and short. Plain English.`;
+  return runWithFallback([{ text: prompt }], PRACTICE_SCHEMA, 20000);
 }

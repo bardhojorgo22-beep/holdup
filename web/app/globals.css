@@ -83,3 +83,62 @@ footer { padding: 40px 0 60px; color: var(--muted); font-size: 15px; border-top:
 .orText { text-align: center; color: var(--muted); font-size: 15px; margin: 16px 0 10px; }
 .checker textarea { flex: 1; min-width: 240px; padding: 14px 16px; border-radius: 12px; border: 2px solid var(--line); background: #0a0c10; color: var(--text); font-size: 17px; font-family: inherit; resize: vertical; }
 .hint { margin-top: 16px; background: #13233f; border: 1px solid #2b4a7a; border-radius: 12px; padding: 12px 14px; font-size: 16px; }
+
+/* Spot the Scam game */
+.game { margin-top: 18px; }
+.progress { display: flex; justify-content: space-between; color: var(--muted); font-size: 16px; font-weight: 700; }
+.bar { height: 8px; background: #1f2533; border-radius: 99px; margin: 8px 0 18px; overflow: hidden; }
+.bar > div { height: 100%; background: var(--red); transition: width .3s; }
+.context { background: #13233f; border: 1px solid #2b4a7a; border-radius: 12px; padding: 10px 14px; font-size: 17px; }
+.msgcard { background: #f4f5f7; color: #111; border-radius: 20px; padding: 18px 20px; box-shadow: 0 8px 30px rgba(0,0,0,.3); }
+.msgcard.ch-whatsapp { background: #e7f8e8; }
+.msgcard.ch-popup { background: #0050d8; color: #fff; }
+.msgcard.ch-email { background: #fff; }
+.msghead { display: flex; justify-content: space-between; font-size: 14px; color: #666; font-weight: 700; margin-bottom: 8px; }
+.ch-popup .msghead { color: #cfe0ff; }
+.aitag { background: #111; color: #fff; padding: 2px 8px; border-radius: 99px; font-size: 12px; }
+.msgfrom { font-weight: 800; font-size: 18px; margin-bottom: 8px; word-break: break-word; }
+.msgtext { font-size: 21px; line-height: 1.45; word-break: break-word; }
+mark.clue { background: #ffde3b; color: #111; padding: 0 3px; border-radius: 4px; outline: 3px solid #ff2d2d; }
+.q { font-size: 24px; font-weight: 900; text-align: center; margin: 22px 0 12px; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.choice { font-size: 28px; font-weight: 900; padding: 24px; border-radius: 18px; border: 0; cursor: pointer; color: #fff; }
+.choice.scam { background: var(--red); }
+.choice.safe { background: #1d9a57; }
+.choice:hover { filter: brightness(1.1); }
+.feedback { margin-top: 18px; border-radius: 16px; padding: 18px 20px; border: 3px solid; }
+.feedback.right { border-color: var(--green); background: #0c2418; }
+.feedback.wrong { border-color: var(--amber); background: #2a200b; }
+.feedback h3 { margin: 0 0 8px; font-size: 24px; }
+.feedback p { font-size: 19px; margin: 0 0 12px; }
+.cluehint { color: var(--muted); font-size: 15px !important; }
+.loadingcard { display: flex; align-items: center; gap: 14px; font-size: 18px; }
+.loadingcard .spin { border-color: #ccc; border-top-color: #111; }
+.game.end { text-align: center; }
+.game.end h2 { font-size: 40px; margin: 6px 0; }
+.tips { text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px 20px; margin: 18px 0; }
+.tips li { margin: 6px 0; }
+
+/* Landing hero v2 */
+.hero2 { display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; align-items: center; padding: 50px 0 30px; }
+.hero2 h1 { font-size: clamp(42px, 6vw, 70px); line-height: 1.02; margin: 0 0 18px; letter-spacing: -2px; font-weight: 900; }
+.hero2 h1 em { font-style: normal; color: var(--red); }
+.hero2 p { font-size: 20px; color: var(--muted); margin: 0 0 26px; }
+.stats { display: flex; gap: 28px; margin-top: 28px; }
+.stats div { display: flex; flex-direction: column; }
+.stats b { font-size: 28px; font-weight: 900; }
+.stats span { color: var(--muted); font-size: 14px; }
+.mock { border-radius: 16px; overflow: hidden; box-shadow: 0 30px 80px rgba(255,59,59,.25), 0 10px 30px rgba(0,0,0,.5); border: 1px solid #333; transform: rotate(1.2deg); }
+.mockbar { background: #2a2d35; padding: 10px 12px; display: flex; align-items: center; gap: 6px; }
+.mockbar > span { width: 11px; height: 11px; border-radius: 50%; background: #555; }
+.mockurl { margin-left: 10px; background: #1a1c22; color: #ff9b9b; font-size: 13px; padding: 5px 12px; border-radius: 99px; flex: 1; }
+.mockstop { background: #b80f0f; color: #fff; text-align: center; padding: 26px 22px 22px; }
+.mockhand { font-size: 46px; animation: pop 2.4s ease-in-out infinite; }
+@keyframes pop { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+.mocktitle { font-size: 30px; font-weight: 900; letter-spacing: -.5px; margin: 6px 0; }
+.mocksub { font-size: 16px; font-weight: 600; margin-bottom: 12px; }
+.mockwhy { background: rgba(0,0,0,.25); border-radius: 10px; padding: 10px 12px; text-align: left; font-size: 13px; line-height: 1.5; margin-bottom: 14px; }
+.mockbtn { background: #fff; color: #111; font-weight: 900; padding: 12px; border-radius: 12px; font-size: 16px; }
+.mocktools { display: flex; gap: 8px; justify-content: center; margin-top: 10px; font-size: 13px; font-weight: 700; }
+.mocktools span { background: rgba(0,0,0,.25); padding: 6px 10px; border-radius: 10px; }
+@media (max-width: 820px) { .hero2 { grid-template-columns: 1fr; } .mock { transform: none; } .nav a { margin-left: 12px; font-size: 14px; } }

@@ -21,15 +21,21 @@
     .toggle input { width: auto; transform: scale(1.4); }
     .saved { color: #2fd27a; font-size: 13px; height: 16px; margin-top: 8px; }
     a { color: #7cb4ff; font-size: 13px; }
+    #recent { font-size: 13px; margin-bottom: 4px; }
+    #recent .it { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid #1f2533; }
+    #recent .it span:last-child { color: #9aa3b5; white-space: nowrap; }
+    #recent .h { color: #9aa3b5; font-size: 12px; margin-bottom: 2px; }
     details summary { cursor: pointer; color: #9aa3b5; font-size: 13px; margin-top: 14px; }
   </style>
 </head>
 <body>
-  <header><img src="icons/48.png" alt="" /><b>HOLD<span>UP</span></b><small style="margin-left:auto;color:#9aa3b5">v3.1</small></header>
+  <header><img src="icons/48.png" alt="" /><b>HOLD<span>UP</span></b><small style="margin-left:auto;color:#9aa3b5">v3.2</small></header>
   <main>
     <div id="status" class="status"></div>
     <div class="count" id="count">0</div>
     <div class="countLbl">scams stopped on this browser</div>
+    <div id="recent"></div>
+    <button id="report" class="btn ghost" style="width:100%;border:1px solid #1fa855;color:#7ff0ae;cursor:pointer">📱 Send a safety report to family</button>
     <div class="toggle"><span id="lblOn">Protection on</span><input type="checkbox" id="enabled" /></div>
 
     <label id="lblLang">Language</label>

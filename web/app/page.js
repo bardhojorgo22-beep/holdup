@@ -1,38 +1,87 @@
 import Checker from "./Checker";
 
+const FEATURES = [
+  { icon: "🔗", title: "Stops bad links", text: "Fake bank links, look-alike addresses (paypa1.com), copycats of popular sites one letter off. Stopped before they open." },
+  { icon: "🔒", title: "Guards your password", text: "The first time you type a password on an unknown site, HoldUp pauses before a single letter is sent and checks the page." },
+  { icon: "📧", title: "Flags scam emails in Gmail", text: "A \"PayPal\" email sent from a Gmail address? A big red bar on top, and its links are blocked." },
+  { icon: "📱", title: "Checks texts and WhatsApps", text: "Screenshot a weird message, or share it straight to HoldUp on Android. It reads it and checks every link." },
+  { icon: "💾", title: "Blocks disguised downloads", text: "A \"PDF\" that is really a program (Invoice.pdf.exe) never reaches your computer." },
+  { icon: "🔍", title: "Shows you the trick", text: "One tap highlights the exact lies on the page with numbered labels, and can read the warning out loud." },
+];
+
 export default function Home() {
   return (
     <main className="wrap">
       <nav className="nav">
         <div className="logo">HOLD<span>UP</span></div>
         <div>
+          <a href="/practice">Spot the Scam</a>
           <a href="/check">Check a message</a>
-          <a href="#how">How it works</a>
-          <a href="#install">Install</a>
-          <a href="/demo">Try the demos</a>
+          <a href="/demo">Demos</a>
         </div>
       </nav>
 
-      <div className="hero">
-        <h1>
-          Stops the scam <em>before</em> you click it.
-        </h1>
-        <p>
-          HoldUp is a browser guardian for parents, grandparents and anyone who isn&apos;t a computer person.
-          When you&apos;re about to open a fake bank page, a &quot;your PC has a virus&quot; scam or a dangerous
-          download, it steps in with one big, clear message: <b>STOP.</b>
-        </p>
-        <div className="btns">
-          <a className="btn primary" href="#install">Install the extension</a>
-          <a className="btn" href="/check">📱 Check a text or WhatsApp</a>
-          <a className="btn" href="/demo">See it catch scams</a>
+      <div className="hero2">
+        <div>
+          <h1>
+            Stops the scam <em>before</em> you click it.
+          </h1>
+          <p>
+            HoldUp is a guardian for parents, grandparents and anyone who isn&apos;t a computer person. Fake bank pages,
+            &quot;your PC has a virus&quot; pop-ups, scam emails and texts: it steps in at the exact moment, with one big,
+            clear message.
+          </p>
+          <div className="btns">
+            <a className="btn primary" href="#install">Get the extension</a>
+            <a className="btn" href="/practice">🎓 Play Spot the Scam</a>
+          </div>
+          <div className="stats">
+            <div><b>~1.5s</b><span>AI check</span></div>
+            <div><b>0</b><span>pages recorded</span></div>
+            <div><b>6</b><span>ways it protects you</span></div>
+          </div>
+        </div>
+        <div className="mock" aria-label="Example of the HoldUp warning screen">
+          <div className="mockbar"><span /><span /><span /><div className="mockurl">novabank-login-verify.top</div></div>
+          <div className="mockstop">
+            <div className="mockhand">✋</div>
+            <div className="mocktitle">STOP! DO NOT CONTINUE.</div>
+            <div className="mocksub">This page is pretending to be your bank to steal your password.</div>
+            <div className="mockwhy">
+              <div>• The link said novabank.com but goes to novabank-login-verify.top</div>
+              <div>• This website didn&apos;t exist until 3 days ago</div>
+            </div>
+            <div className="mockbtn">TAKE ME TO SAFETY</div>
+            <div className="mocktools"><span>🔊 Read it to me</span><span>🔍 Show me the tricks</span></div>
+          </div>
         </div>
       </div>
 
       <section>
+        <div className="grid">
+          {FEATURES.map((f) => (
+            <div className="card" key={f.title}>
+              <div style={{ fontSize: 34 }}>{f.icon}</div>
+              <h3>{f.title}</h3>
+              <p>{f.text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section>
         <h2>Got a weird text, WhatsApp or email?</h2>
         <p style={{ color: "var(--muted)", marginTop: 0 }}>Most scams reach parents on their phone. Screenshot the message and HoldUp reads it, checks every link, and tells you in plain words.</p>
-        <a className="btn primary" href="/check">Check a screenshot →</a>
+        <a className="btn primary" href="/check">📱 Check a screenshot</a>
+      </section>
+
+      <section>
+        <h2>🎓 Practice makes scam-proof</h2>
+        <p style={{ color: "var(--muted)", marginTop: 0 }}>
+          A 3-minute game with real-looking texts, emails and pop-ups. Guess SCAM or SAFE and learn the trick behind each
+          one. When you finish, the AI writes new ones so practice never runs out.
+        </p>
+        <a className="btn primary" href="/practice">Play Spot the Scam</a>
       </section>
 
       <section>
@@ -46,27 +95,22 @@ export default function Home() {
           <div className="card">
             <div className="step">1 · INSTANT RULES</div>
             <h3>Catches the tricks</h3>
-            <p>Look-alike names (paypa1.com), fake login pages, &quot;call this number&quot; virus scares, programs disguised as PDFs. No AI needed, works in milliseconds.</p>
+            <p>Look-alike and copycat addresses, links that lie about where they go, fake logins, &quot;call this number&quot; virus scares, disguised programs. Runs on your computer in milliseconds.</p>
           </div>
           <div className="card">
             <div className="step">2 · FACT CHECK</div>
             <h3>Checks the website&apos;s age</h3>
-            <p>Scam sites are usually days old. HoldUp looks up when the website was created using public registry data.</p>
+            <p>Scam sites are usually days old, or don&apos;t exist at all. HoldUp asks the official registries when a website was created.</p>
           </div>
           <div className="card">
             <div className="step">3 · AI, ONLY WHEN NEEDED</div>
             <h3>Reads it like a human</h3>
-            <p>If something looks off, AI reads the page and explains in plain words. It must quote evidence for every red flag, so it can&apos;t make things up.</p>
-          </div>
-          <div className="card">
-            <div className="step">EVERYWHERE THEY GET SCAMMED</div>
-            <h3>Links, pages, passwords, downloads, Gmail, phone</h3>
-            <p>Stops risky links, fake pages and disguised downloads, pauses before a password goes into an unknown site, flags scam emails in Gmail, and checks texts and WhatsApp screenshots on the phone.</p>
+            <p>If something looks off, AI reads the page, message or screenshot and explains it in plain words. It must quote evidence for every red flag.</p>
           </div>
           <div className="card">
             <div className="step">4 · BIG CLEAR WARNING</div>
             <h3>Says it so anyone gets it</h3>
-            <p>Full-screen, huge letters, zero tech words. One safe button. A &quot;ask my family first&quot; button that messages a relative on WhatsApp.</p>
+            <p>Full-screen, huge letters, zero tech words, one safe button. It can read itself aloud, show the tricks on the page, or message a relative first.</p>
           </div>
         </div>
       </section>
@@ -74,9 +118,9 @@ export default function Home() {
       <section>
         <h2>Built responsibly</h2>
         <div className="grid">
-          <div className="card"><h3>No screen recording</h3><p>HoldUp never records your screen or browsing. It only checks the link you&apos;re clicking or the page you&apos;re on, and only asks the AI when the rules already found something.</p></div>
-          <div className="card"><h3>Rules + AI check each other</h3><p>If the AI says &quot;safe&quot; but the rules found a strong red flag, you still get a warning. If the AI alone is unsure, it says &quot;be careful&quot;, not &quot;danger&quot;.</p></div>
-          <div className="card"><h3>Teaches, not just blocks</h3><p>Every warning explains the trick in one sentence, so people learn to spot it themselves next time.</p></div>
+          <div className="card"><h3>Nothing recorded</h3><p>No screen recording, no browsing history. Normal pages and emails are checked on your computer and never leave it. Only things that already look suspicious go to the AI, once, and nothing is stored.</p></div>
+          <div className="card"><h3>Rules + AI check each other</h3><p>Facts the AI can&apos;t see from the page (a copycat address, a website that doesn&apos;t exist) can never be overruled by it. If only the AI is worried and unsure, it says &quot;be careful&quot;, not &quot;danger&quot;.</p></div>
+          <div className="card"><h3>Teaches, not just blocks</h3><p>Every warning names the trick, the X-ray shows it on the page, and Spot the Scam trains people to see it themselves.</p></div>
         </div>
       </section>
 
@@ -87,12 +131,12 @@ export default function Home() {
           <li>Open <code>chrome://extensions</code> (or <code>brave://extensions</code>).</li>
           <li>Turn on <b>Developer mode</b> (top right).</li>
           <li>Click <b>Load unpacked</b> and pick the <code>extension</code> folder.</li>
-          <li>Visit <a href="/demo">the demo page</a> and try to click the scams.</li>
+          <li>Visit <a href="/demo">the demo page</a> and try to fall for the scams.</li>
         </ol>
       </section>
 
       <footer>
-        HoldUp · built for SLAY HACKS 2026 · HoldUp is an extra layer of protection, not a replacement for antivirus.
+        HoldUp · built for SLAY HACKS 2026 · an extra layer of protection, not a replacement for antivirus.
       </footer>
     </main>
   );

@@ -59,7 +59,7 @@
     };
     body.dataset.holdup = result.verdict;
     if (result.verdict === "safe") return;
-    send({ type: "blocked" });
+    send({ type: "blocked", host: email.from.email, kind: "email" });
     banner(body, result, email);
     markLinks(body, result);
   }

@@ -122,6 +122,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (msg.type === "blocked") {
       const s = await settings();
       await chrome.storage.sync.set({ blocked: (s.blocked || 0) + 1 });
+      // A short history for the family report: kept only on this computer, last 30 items
+      const { history = [] } = await chrome.storage.local.get("history");
+      history.unshift({ t: Date.now(), host: String(msg.host || "").slice(0, 80), kind: msg.kind || "page" });
+      await chrome.storage.local.set({ history: history.slice(0, 30) });
       return reply(true);
     }
     if (msg.type === "goSafe" && sender.tab) {
@@ -178,6 +182,9 @@ chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
     const q = new URLSearchParams({ url: item.url, name, host, reason });
     chrome.tabs.create({ url: chrome.runtime.getURL("warning.html?" + q) });
     await chrome.storage.sync.set({ blocked: (s.blocked || 0) + 1 });
+    const { history = [] } = await chrome.storage.local.get("history");
+    history.unshift({ t: Date.now(), host: name, kind: "download" });
+    await chrome.storage.local.set({ history: history.slice(0, 30) });
   })();
   return true;
 });
