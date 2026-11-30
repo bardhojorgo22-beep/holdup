@@ -1,0 +1,8 @@
+/* The DEMO ribbon is drawn with CSS so it's visible to people but isn't part of the page text
+   (otherwise the AI would read "this is a demo" and call it safe). */
+.demo-ribbon::before {
+  content: "⚠ HOLDUP DEMO: FAKE SCAM PAGE FOR TESTING. NOTHING YOU TYPE IS SENT ANYWHERE.";
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+  background: #ffe14d; color: #111; font: 800 13px/1 system-ui, sans-serif;
+  text-align: center; padding: 9px 6px; letter-spacing: .3px;
+}

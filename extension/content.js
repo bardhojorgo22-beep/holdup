@@ -1,0 +1,227 @@
+// HoldUp content script: checks links before they open and pages when they load,
+// and shows the big warning screen.
+(() => {
+  if (window.__holdup) return;
+  window.__holdup = true;
+
+  const R = globalThis.HoldUpRules;
+  let S = { enabled: true, lang: "en", familyName: "", familyPhone: "" };
+  const T = () => globalThis.HoldUpText[S.lang] || globalThis.HoldUpText.en;
+  const allowOnce = new Set();
+  let overlayOpen = false;
+
+  const send = (msg) => new Promise((res) => chrome.runtime.sendMessage(msg, res));
+
+  // ---------- 1. Links: check BEFORE they open ----------
+  document.addEventListener("click", onClick, true);
+
+  function onClick(e) {
+    if (!S.enabled || e.button !== 0) return;
+    const a = e.target.closest && e.target.closest("a[href]");
+    if (!a) return;
+    const href = a.href;
+    if (!/^https?:/i.test(href) || allowOnce.has(href)) return;
+    if (href.split("#")[0] === location.href.split("#")[0]) return;
+
+    const linkText = (a.innerText || a.textContent || "").trim().slice(0, 200);
+    const quick = R.analyzeUrl(href, linkText);
+    if (quick.score < R.THRESHOLDS.suspicious) return; // nothing suspicious: let it through
+
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const newTab = a.target === "_blank" || e.ctrlKey || e.metaKey;
+    const isDownload = a.hasAttribute("download") || R.analyzeFileName(href.split("/").pop()).score > 0;
+
+    showChecking();
+    send({ type: "analyze", url: href, linkText, preview: !isDownload }).then((res) => {
+      res = res || { verdict: quick.score >= 60 ? "danger" : "caution", signals: quick.signals.map((s) => ({ id: s.id, text: s[S.lang] || s.en })) };
+      if (res.verdict === "safe") {
+        closeOverlay();
+        go(href, newTab, a);
+        return;
+      }
+      send({ type: "blocked" });
+      showWarning(res, {
+        kind: "link",
+        host: res.host || quick.host,
+        onSafe: closeOverlay,
+        onContinue: () => { closeOverlay(); allowOnce.add(href); go(href, newTab, a); },
+      });
+    });
+  }
+
+  function go(href, newTab, a) {
+    if (a && (a.hasAttribute("download") || R.analyzeFileName(href.split("/").pop()).score > 0)) {
+      // Person chose to download anyway: tell the download guard so it doesn't warn twice.
+      send({ type: "allowDownload", url: href, name: href.split("/").pop().split("?")[0] });
+      return;
+    }
+    if (newTab) window.open(href, "_blank", "noopener");
+    else location.href = href;
+  }
+
+  // ---------- 2. Pages: check when they load ----------
+  function pageFeatures() {
+    const inputs = [...document.querySelectorAll("input")];
+    const cardRe = /(cc-number|cc-csc|card.?num|cardnumber|cvv|cvc|numri i kartës|kartës)/i;
+    return {
+      host: location.hostname,
+      title: document.title,
+      text: (document.body?.innerText || "").replace(/\s+/g, " ").slice(0, 6000),
+      hasPassword: inputs.some((i) => i.type === "password"),
+      hasCardField: inputs.some((i) =>
+        cardRe.test([i.name, i.id, i.placeholder, i.autocomplete, i.getAttribute("aria-label"), i.dataset.field].join(" "))),
+    };
+  }
+
+  let scanned = false;
+  async function scanPage() {
+    if (!S.enabled || overlayOpen || scanned) return;
+    if (sessionStorage.getItem("holdup-ok-" + location.hostname)) return;
+    const f = pageFeatures();
+    const u = R.analyzeUrl(location.href);
+    const p = R.analyzePage(f);
+    const score = Math.min(100, u.score + p.score);
+    if (score < R.THRESHOLDS.suspicious) return;
+    scanned = true;
+
+    showChecking(true);
+    const res = await send({ type: "analyze", url: location.href, page: f });
+    if (!res || res.verdict === "safe") { closeOverlay(); return; }
+    send({ type: "blocked" });
+    showWarning(res, {
+      kind: "page",
+      host: location.hostname,
+      onSafe: () => {
+        if (history.length > 1) history.back();
+        else send({ type: "goSafe" });
+      },
+      onContinue: () => { sessionStorage.setItem("holdup-ok-" + location.hostname, "1"); closeOverlay(); },
+    });
+  }
+
+  // ---------- 3. The warning screen ----------
+  let host, root;
+  function mount() {
+    if (host) return;
+    host = document.createElement("div");
+    host.style.cssText = "position:fixed;inset:0;z-index:2147483647;";
+    root = host.attachShadow({ mode: "closed" });
+    root.innerHTML = `<style>${CSS}</style><div class="bg"></div><div class="box" role="alertdialog" aria-modal="true"></div>`;
+    document.documentElement.appendChild(host);
+    overlayOpen = true;
+    document.addEventListener("keydown", trapKeys, true);
+  }
+  function closeOverlay() {
+    if (host) host.remove();
+    host = root = null;
+    overlayOpen = false;
+    document.removeEventListener("keydown", trapKeys, true);
+  }
+  let escAction = null;
+  function trapKeys(e) {
+    if (e.key === "Escape" && escAction) { e.preventDefault(); escAction(); }
+  }
+
+  function showChecking(isPage) {
+    mount();
+    escAction = isPage ? null : closeOverlay;
+    root.querySelector(".bg").className = "bg checking";
+    root.querySelector(".box").innerHTML = `
+      <div class="spinner"></div>
+      <h1 class="small">${esc(T().checking)}</h1>
+      <p>${esc(T().checkingSub)}</p>`;
+  }
+
+  function showWarning(res, { kind, host: siteHost, onSafe, onContinue }) {
+    mount();
+    const t = T();
+    const danger = res.verdict === "danger";
+    const ai = res.ai;
+    const title = danger ? t.dangerTitle : t.cautionTitle;
+    const sub = (ai && ai.explanation) ||
+      (danger ? (kind === "link" ? t.dangerLink : t.dangerPage) : (kind === "link" ? t.cautionLink : t.cautionPage));
+    const todo = ai && ai.whatToDo;
+
+    // Reasons: AI red flags (with evidence) first, then rule hits not already covered.
+    const reasons = [];
+    (ai?.redFlags || []).slice(0, 3).forEach((f) => reasons.push(f.flag));
+    (res.signals || []).forEach((s) => { if (reasons.length < 4) reasons.push(s.text); });
+
+    const fam = S.familyPhone ? `<button class="fam">📱 ${esc(t.askFamily.replace("{name}", S.familyName || "family"))}</button>` : "";
+    const age = res.domainAgeDays;
+    const meta = [
+      t.checkedBy.replace("{n}", "20+").replace("{ai}", res.aiUsed ? t.plusAi : ""),
+      age === -1 ? "website does not exist" : age != null ? `website age: ${age} days` : "",
+      siteHost || "",
+    ].filter(Boolean).join(" · ");
+
+    root.querySelector(".bg").className = "bg " + (danger ? "danger" : "caution");
+    root.querySelector(".box").innerHTML = `
+      <div class="icon">${danger ? "✋" : "⚠️"}</div>
+      <h1>${esc(title)}</h1>
+      <p class="sub">${esc(sub)}</p>
+      ${todo ? `<p class="todo">👉 ${esc(todo)}</p>` : ""}
+      ${reasons.length ? `<div class="why"><b>${esc(t.why)}</b><ul>${reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>` : ""}
+      <button class="safe">${esc(kind === "link" ? t.stayHere.toUpperCase() : t.goBack)}</button>
+      ${fam}
+      <button class="cont">${esc(t.continueAnyway)}</button>
+      <div class="meta">HoldUp · ${esc(meta)}</div>`;
+
+    const safeBtn = root.querySelector(".safe");
+    safeBtn.onclick = onSafe;
+    escAction = onSafe;
+    setTimeout(() => safeBtn.focus(), 30);
+    const famBtn = root.querySelector(".fam");
+    if (famBtn) famBtn.onclick = () => send({ type: "family", host: siteHost, url: res.url });
+    let armed = false;
+    const cont = root.querySelector(".cont");
+    cont.onclick = () => {
+      if (!armed) { armed = true; cont.textContent = t.reallySure; cont.classList.add("armed"); return; }
+      onContinue();
+    };
+  }
+
+  function esc(s) {
+    return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  const CSS = `
+    :host, * { box-sizing: border-box; }
+    .bg { position: fixed; inset: 0; }
+    .bg.checking { background: rgba(10,12,18,.88); }
+    .bg.danger { background: #b80f0f; }
+    .bg.caution { background: #b36b00; }
+    .box { position: fixed; inset: 0; overflow: auto; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; text-align: center; padding: 40px 24px; color: #fff;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+    .icon { font-size: 110px; line-height: 1; margin-bottom: 10px; }
+    h1 { font-size: clamp(40px, 7vw, 82px); font-weight: 900; margin: 0 0 18px; letter-spacing: -1px; line-height: 1.02; max-width: 1100px; }
+    h1.small { font-size: 38px; }
+    .sub { font-size: clamp(22px, 2.6vw, 30px); max-width: 860px; margin: 0 0 14px; line-height: 1.35; font-weight: 600; }
+    .todo { font-size: 22px; font-weight: 800; background: rgba(0,0,0,.22); padding: 12px 18px; border-radius: 12px; max-width: 860px; margin: 0 0 18px; }
+    p { font-size: 20px; }
+    .why { background: rgba(0,0,0,.25); border-radius: 16px; padding: 16px 24px; max-width: 860px; text-align: left; font-size: 19px; margin-bottom: 26px; }
+    .why ul { margin: 8px 0 0; padding-left: 22px; } .why li { margin: 6px 0; }
+    button { font-family: inherit; cursor: pointer; border: 0; }
+    .safe { background: #fff; color: #111; font-size: 28px; font-weight: 900; padding: 22px 44px; border-radius: 18px;
+      box-shadow: 0 8px 0 rgba(0,0,0,.25); min-width: min(560px, 90vw); }
+    .safe:focus { outline: 5px solid #ffe14d; outline-offset: 4px; }
+    .fam { margin-top: 16px; background: #1fa855; color: #fff; font-size: 22px; font-weight: 800; padding: 16px 30px; border-radius: 14px; }
+    .cont { margin-top: 26px; background: none; color: rgba(255,255,255,.75); font-size: 15px; text-decoration: underline; max-width: 640px; }
+    .cont.armed { color: #fff; font-size: 17px; font-weight: 700; background: rgba(0,0,0,.3); padding: 10px 14px; border-radius: 10px; text-decoration: none; }
+    .meta { margin-top: 26px; font-size: 13px; opacity: .75; }
+    .spinner { width: 70px; height: 70px; border: 8px solid rgba(255,255,255,.25); border-top-color: #fff; border-radius: 50%;
+      animation: spin 0.9s linear infinite; margin-bottom: 24px; }
+    @keyframes spin { to { transform: rotate(360deg); } }`;
+
+  // ---------- start ----------
+  send({ type: "settings" }).then((s) => {
+    if (s) S = s;
+    scanPage();
+    setTimeout(scanPage, 2500); // catch pages that build themselves after loading
+  });
+  chrome.storage.onChanged.addListener((ch) => {
+    for (const k in ch) S[k] = ch[k].newValue;
+  });
+})();

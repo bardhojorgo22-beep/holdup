@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "HoldUp: Scam Stopper",
+  "short_name": "HoldUp",
+  "version": "1.0.0",
+  "description": "Stops you before you open a scam. Big, clear warnings anyone can understand. English + Shqip.",
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_popup": "popup.html", "default_title": "HoldUp" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["storage", "downloads", "tabs"],
+  "host_permissions": ["<all_urls>"],
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["rules.js", "i18n.js", "content.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "web_accessible_resources": [{ "resources": ["icons/128.png"], "matches": ["<all_urls>"] }]
+}
