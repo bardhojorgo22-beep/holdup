@@ -144,9 +144,10 @@
     const todo = ai && ai.whatToDo;
 
     // Reasons: AI red flags (with evidence) first, then rule hits not already covered.
-    const reasons = [];
-    (ai?.redFlags || []).slice(0, 3).forEach((f) => reasons.push(f.flag));
-    (res.signals || []).forEach((s) => { if (reasons.length < 4) reasons.push(s.text); });
+    // If the AI answered, show its reasons (they quote evidence); otherwise the rule hits.
+    const reasons = ai?.redFlags?.length
+      ? ai.redFlags.slice(0, 3).map((f) => f.flag)
+      : (res.signals || []).slice(0, 4).map((s) => s.text);
 
     const fam = S.familyPhone ? `<button class="fam">📱 ${esc(t.askFamily.replace("{name}", S.familyName || "family"))}</button>` : "";
     const age = res.domainAgeDays;
@@ -193,10 +194,10 @@
     .bg.danger { background: #b80f0f; }
     .bg.caution { background: #b36b00; }
     .box { position: fixed; inset: 0; overflow: auto; display: flex; flex-direction: column; align-items: center;
-      justify-content: center; text-align: center; padding: 40px 24px; color: #fff;
+      justify-content: safe center; text-align: center; padding: 28px 24px; color: #fff;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
-    .icon { font-size: 110px; line-height: 1; margin-bottom: 10px; }
-    h1 { font-size: clamp(40px, 7vw, 82px); font-weight: 900; margin: 0 0 18px; letter-spacing: -1px; line-height: 1.02; max-width: 1100px; }
+    .icon { font-size: 80px; line-height: 1.1; margin: 0 0 6px; flex-shrink: 0; }
+    h1 { font-size: clamp(36px, 6vw, 72px); font-weight: 900; margin: 0 0 18px; letter-spacing: -1px; line-height: 1.02; max-width: 1100px; }
     h1.small { font-size: 38px; }
     .sub { font-size: clamp(22px, 2.6vw, 30px); max-width: 860px; margin: 0 0 14px; line-height: 1.35; font-weight: 600; }
     .todo { font-size: 22px; font-weight: 800; background: rgba(0,0,0,.22); padding: 12px 18px; border-radius: 12px; max-width: 860px; margin: 0 0 18px; }
