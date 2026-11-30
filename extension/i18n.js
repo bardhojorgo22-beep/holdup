@@ -21,6 +21,9 @@ globalThis.HoldUpText = {
     dlTitle: "STOP! THIS DOWNLOAD IS DANGEROUS.",
     dlCancel: "DELETE IT, I DON'T WANT IT",
     dlAnyway: "I trust it, download anyway",
+    pwChecking: "Wait! Checking before you type your password…",
+    pwCheckingSub: "HoldUp checks a website the first time you type a password on it.",
+    pwBlocked: "HoldUp stopped your password before a single letter was sent.",
   },
   sq: {
     checking: "Po e kontrolloj për ty…",
@@ -43,5 +46,8 @@ globalThis.HoldUpText = {
     dlTitle: "NDALO! KY SKEDAR ËSHTË I RREZIKSHËM.",
     dlCancel: "FSHIJE, NUK E DUA",
     dlAnyway: "I besoj, shkarkoje gjithsesi",
+    pwChecking: "Prit! Po kontrolloj para se të shkruash fjalëkalimin…",
+    pwCheckingSub: "HoldUp kontrollon një faqe herën e parë që shkruan fjalëkalim në të.",
+    pwBlocked: "HoldUp e ndaloi fjalëkalimin tënd para se të dërgohej qoftë edhe një shkronjë.",
   },
 };

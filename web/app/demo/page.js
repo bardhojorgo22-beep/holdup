@@ -33,6 +33,15 @@ export default function Demo() {
       <div style={box}><a style={a} href="/demo/prize">Open: fake prize giveaway</a></div>
       <div style={box}><a style={a} href="/demo/package">Open: fake package delivery fee</a></div>
 
+      <h2>The password guard</h2>
+      <div style={box}>
+        <a style={a} href="/demo/login">Open: a calm-looking bank login</a>
+        <p style={{ color: "#9aa3b5", margin: "8px 0 0" }}>Nothing scary on this page, so HoldUp lets it open. Now start typing a password…</p>
+      </div>
+
+      <h2>Scams on your phone</h2>
+      <div style={box}><a style={a} href="/check">Check a screenshot of a text, WhatsApp or email</a></div>
+
       <h2>Normal links (should NOT be stopped)</h2>
       <div style={box}><a style={a} href="https://en.wikipedia.org/wiki/Phishing">Wikipedia article</a> · <a style={a} href="https://www.google.com">Google</a></div>
     </main>

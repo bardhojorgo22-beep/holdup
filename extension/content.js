@@ -85,9 +85,10 @@
     if (score < R.THRESHOLDS.suspicious) return;
     scanned = true;
 
+    const shot = await send({ type: "capture" }); // before our overlay covers the page
     showChecking(true);
-    const res = await send({ type: "analyze", url: location.href, page: f });
-    if (!res || res.verdict === "safe") { closeOverlay(); return; }
+    const res = await send({ type: "analyze", url: location.href, page: { ...f, screenshot: shot || undefined } });
+    if (!res || res.verdict === "safe") { sessionStorage.setItem("holdup-ok-" + location.hostname, "1"); closeOverlay(); return; }
     send({ type: "blocked" });
     showWarning(res, {
       kind: "page",
@@ -99,6 +100,38 @@
       onContinue: () => { sessionStorage.setItem("holdup-ok-" + location.hostname, "1"); closeOverlay(); },
     });
   }
+
+  // ---------- 2b. Password guard ----------
+  // The moment someone starts typing a password on a site we haven't checked, pause and check it first.
+  const okKey = () => "holdup-ok-" + location.hostname;
+  let guarding = false;
+  document.addEventListener("keydown", async (e) => {
+    const el = e.target;
+    if (!S.enabled || guarding || overlayOpen || !(el instanceof HTMLInputElement) || el.type !== "password") return;
+    if (sessionStorage.getItem(okKey()) || R.isTrusted(location.hostname)) return;
+    if (["Tab", "Shift", "Control", "Alt", "Meta", "Escape"].includes(e.key)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    guarding = true;
+    el.blur();
+    const shot = await send({ type: "capture" });
+    showChecking(true, true);
+    const res = await send({ type: "analyze", url: location.href, page: { ...pageFeatures(), screenshot: shot || undefined } });
+    guarding = false;
+    if (!res || res.verdict === "safe") {
+      sessionStorage.setItem(okKey(), "1");
+      closeOverlay();
+      el.focus();
+      return;
+    }
+    send({ type: "blocked" });
+    showWarning(res, {
+      kind: "password",
+      host: location.hostname,
+      onSafe: () => { if (history.length > 1) history.back(); else send({ type: "goSafe" }); },
+      onContinue: () => { sessionStorage.setItem(okKey(), "1"); closeOverlay(); el.focus(); },
+    });
+  }, true);
 
   // ---------- 3. The warning screen ----------
   let host, root;
@@ -123,14 +156,14 @@
     if (e.key === "Escape" && escAction) { e.preventDefault(); escAction(); }
   }
 
-  function showChecking(isPage) {
+  function showChecking(isPage, isPassword) {
     mount();
     escAction = isPage ? null : closeOverlay;
     root.querySelector(".bg").className = "bg checking";
     root.querySelector(".box").innerHTML = `
       <div class="spinner"></div>
-      <h1 class="small">${esc(T().checking)}</h1>
-      <p>${esc(T().checkingSub)}</p>`;
+      <h1 class="small">${esc(isPassword ? T().pwChecking : T().checking)}</h1>
+      <p>${esc(isPassword ? T().pwCheckingSub : T().checkingSub)}</p>`;
   }
 
   function showWarning(res, { kind, host: siteHost, onSafe, onContinue }) {
@@ -141,6 +174,7 @@
     const title = danger ? t.dangerTitle : t.cautionTitle;
     const sub = (ai && ai.explanation) ||
       (danger ? (kind === "link" ? t.dangerLink : t.dangerPage) : (kind === "link" ? t.cautionLink : t.cautionPage));
+    const pwNote = kind === "password" ? `<p class="todo">🔒 ${esc(t.pwBlocked)}</p>` : "";
     const todo = ai && ai.whatToDo;
 
     // Reasons: AI red flags (with evidence) first, then rule hits not already covered.
@@ -154,6 +188,7 @@
     const meta = [
       t.checkedBy.replace("{n}", "20+").replace("{ai}", res.aiUsed ? t.plusAi : ""),
       age === -1 ? "website does not exist" : age != null ? `website age: ${age} days` : "",
+      res.ai?.looksLike ? `looks like: ${res.ai.looksLike}` : "",
       siteHost || "",
     ].filter(Boolean).join(" · ");
 
@@ -162,6 +197,7 @@
       <div class="icon">${danger ? "✋" : "⚠️"}</div>
       <h1>${esc(title)}</h1>
       <p class="sub">${esc(sub)}</p>
+      ${pwNote}
       ${todo ? `<p class="todo">👉 ${esc(todo)}</p>` : ""}
       ${reasons.length ? `<div class="why"><b>${esc(t.why)}</b><ul>${reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>` : ""}
       <button class="safe">${esc(kind === "link" ? t.stayHere.toUpperCase() : t.goBack)}</button>

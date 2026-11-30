@@ -14,6 +14,7 @@ const SCHEMA = {
       type: "STRING",
       enum: ["none", "fake_login", "tech_support", "prize", "package_fee", "fake_shop", "malware_download", "investment", "other"],
     },
+    looks_like_brand: { type: "STRING", description: "If the screenshot shows the page copying a known company's look (logo, colours, layout), name that company. Otherwise empty." },
     headline: { type: "STRING", description: "Max 6 words, ALL CAPS, e.g. 'STOP. THIS IS A FAKE BANK.'" },
     explanation: { type: "STRING", description: "1-2 short sentences a grandparent understands. No tech words." },
     what_to_do: { type: "STRING", description: "One short instruction, e.g. 'Close this page. Call your bank using the number on your card.'" },
@@ -53,14 +54,15 @@ Automatic safety rules that fired: ${signals.length ? signals.map((s) => `[${s.i
 Page title: ${page?.title || "(not available)"}
 Has password box: ${page?.hasPassword ? "yes" : "no"}
 Asks for card number: ${page?.hasCardField ? "yes" : "no"}
-Page text (first part): ${page?.text ? page.text.slice(0, 3500) : "(page could not be read)"}`;
+Page text (first part): ${page?.text ? page.text.slice(0, 3500) : "(page could not be read)"}
+${page?.screenshot ? `A screenshot of the page is attached. Check if it LOOKS like a known company (logo, colours, layout) while the website address is NOT that company's. That is strong evidence; quote what you see as evidence (e.g. "PayPal logo at the top").` : ""}`;
 }
 
-async function callModel(model, prompt, key, { lowThinking, timeoutMs }) {
+async function callModel(model, parts, key, { lowThinking, timeoutMs, schema = SCHEMA }) {
   const generationConfig = {
     temperature: 0.2,
     responseMimeType: "application/json",
-    responseSchema: SCHEMA,
+    responseSchema: schema,
   };
   // Keep "thinking" short so the person isn't left waiting.
   if (lowThinking) generationConfig.thinkingConfig = { thinkingLevel: "low" };
@@ -69,7 +71,7 @@ async function callModel(model, prompt, key, { lowThinking, timeoutMs }) {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": key },
     signal: AbortSignal.timeout(timeoutMs),
-    body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig }),
+    body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig }),
   });
   if (!res.ok) {
     const body = (await res.text()).slice(0, 300);
@@ -84,10 +86,16 @@ async function callModel(model, prompt, key, { lowThinking, timeoutMs }) {
 }
 
 export async function askAI(input) {
+  const parts = [{ text: buildPrompt(input) }];
+  const m = String(input.page?.screenshot || "").match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+  if (m && m[2].length < 3_000_000) parts.push({ inline_data: { mime_type: m[1], data: m[2] } });
+  return runWithFallback(parts, SCHEMA, 22000);
+}
+
+async function runWithFallback(parts, schema, budgetMs) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error("GEMINI_API_KEY is not set");
-  const prompt = buildPrompt(input);
-  const deadline = Date.now() + 22000; // whole AI step must finish in ~22s
+  const deadline = Date.now() + budgetMs; // whole AI step must finish in time
   const errors = [];
 
   for (const model of MODELS) {
@@ -96,7 +104,7 @@ export async function askAI(input) {
       const left = deadline - Date.now();
       if (left < 2500) break;
       try {
-        return await callModel(model, prompt, key, { lowThinking, timeoutMs: Math.min(left, 15000) });
+        return await callModel(model, parts, key, { lowThinking, schema, timeoutMs: Math.min(left, budgetMs > 25000 ? 25000 : 15000) });
       } catch (e) {
         errors.push(e.message.slice(0, 160));
         // This model doesn't support the thinking setting: try again without it.
@@ -108,4 +116,56 @@ export async function askAI(input) {
     }
   }
   throw new Error("All models failed: " + errors.join(" || "));
+}
+
+// ---- Screenshots of messages (SMS / WhatsApp / email) ----
+const VISION_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    verdict: { type: "STRING", enum: ["safe", "caution", "danger"] },
+    confidence: { type: "INTEGER" },
+    message_kind: { type: "STRING", enum: ["sms", "whatsapp", "email", "social_media", "website", "other"] },
+    claims_to_be: { type: "STRING", description: "Who the message says it is from, e.g. 'your bank', 'a delivery company', 'your son'. Empty if unclear." },
+    headline: { type: "STRING", description: "Max 6 words, ALL CAPS" },
+    explanation: { type: "STRING", description: "1-2 short sentences a grandparent understands. No tech words." },
+    what_to_do: { type: "STRING", description: "One short instruction" },
+    red_flags: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          flag: { type: "STRING" },
+          evidence: { type: "STRING", description: "Exact words copied from the screenshot" },
+        },
+        required: ["flag", "evidence"],
+      },
+    },
+    links: {
+      type: "ARRAY",
+      description: "Every web address visible in the screenshot, copied exactly",
+      items: {
+        type: "OBJECT",
+        properties: { url: { type: "STRING" }, shown_text: { type: "STRING" } },
+        required: ["url"],
+      },
+    },
+    phone_numbers: { type: "ARRAY", items: { type: "STRING" } },
+  },
+  required: ["verdict", "confidence", "message_kind", "claims_to_be", "headline", "explanation", "what_to_do", "red_flags", "links", "phone_numbers"],
+};
+
+export async function askVision({ mime, data, note }) {
+  const prompt = `You protect people who are NOT good with technology (often elderly) from scams.
+This is a screenshot of a message they received (text message, WhatsApp, email, social media) or a website.
+Decide if it is a scam.
+
+RULES:
+- Read all text in the image. Every red flag MUST quote the exact words from the screenshot as evidence. Never invent anything.
+- Copy every web address you can see EXACTLY as written (do not fix spelling; spelling tricks are evidence).
+- Common scams: fake bank/delivery/tax messages with links, "Hi Mum/Dad I lost my phone, send money", prize/lottery, crypto investment, fake job, "your account is locked", fake invoices.
+- A normal personal message or a real company notice with no request for money, codes, passwords or clicking is "safe".
+- If unsure, answer "caution".
+- Write for a 70-year-old: short, calm, firm, no technical words. English.
+${note ? `The person adds: "${note}"` : ""}`;
+  return runWithFallback([{ text: prompt }, { inline_data: { mime_type: mime, data } }], VISION_SCHEMA, 32000);
 }

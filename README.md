@@ -24,9 +24,19 @@ that do exist are small, technical, and easy to click past.
 
 For links, HoldUp reads the target page's text **before it opens**, without running it.
 
+**Password guard:** the first time you start typing a password on a website that isn't well known, HoldUp
+pauses the keystroke, checks the page (including what it *looks* like: a page copying a bank's design on the
+wrong website is caught even if the text is clean) and only then lets you type.
+
+**Phone scams (`/check`):** most scams reach parents by text, WhatsApp or email on their phone, where no extension
+can help. Upload a screenshot: vision AI reads the message and lists every link, and **every link is then checked by
+the same safety rules + website-age lookup**. If a link is dangerous, the message is marked dangerous even if the AI missed it.
+
 ## Responsible AI
 - **No screen recording, no browsing history.** Only the link being clicked / the page being viewed is checked,
-  and the AI is only called when the rules already found something.
+  and the AI is only called when the rules already found something. A screenshot of the page is taken only in
+  that case or right before a password is typed on an unknown site, is shrunk, sent once, and never stored.
+- **Uploaded screenshots aren't saved.** They're used for one check and discarded.
 - **Rules and AI check each other.** If the AI says "safe" but a strong rule fired, the user still gets a warning.
   If only the AI is worried and it's not confident, it says "be careful", not "danger".
 - **It explains, so people learn.** Every warning names the trick in one sentence.

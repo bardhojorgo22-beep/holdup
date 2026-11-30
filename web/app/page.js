@@ -6,6 +6,7 @@ export default function Home() {
       <nav className="nav">
         <div className="logo">HOLD<span>UP</span></div>
         <div>
+          <a href="/check">Check a message</a>
           <a href="#how">How it works</a>
           <a href="#install">Install</a>
           <a href="/demo">Try the demos</a>
@@ -23,9 +24,16 @@ export default function Home() {
         </p>
         <div className="btns">
           <a className="btn primary" href="#install">Install the extension</a>
+          <a className="btn" href="/check">📱 Check a text or WhatsApp</a>
           <a className="btn" href="/demo">See it catch scams</a>
         </div>
       </div>
+
+      <section>
+        <h2>Got a weird text, WhatsApp or email?</h2>
+        <p style={{ color: "var(--muted)", marginTop: 0 }}>Most scams reach parents on their phone. Screenshot the message and HoldUp reads it, checks every link, and tells you in plain words.</p>
+        <a className="btn primary" href="/check">Check a screenshot →</a>
+      </section>
 
       <section>
         <h2>Check a link right now</h2>

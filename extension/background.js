@@ -61,6 +61,27 @@ function localResult(url, linkText, page, lang) {
   };
 }
 
+// Screenshot of what the person is looking at, shrunk to keep it small.
+// Only taken when the safety rules already found something, or right before someone types a password.
+async function captureTab(windowId) {
+  try {
+    const dataUrl = await chrome.tabs.captureVisibleTab(windowId, { format: "jpeg", quality: 60 });
+    const blob = await (await fetch(dataUrl)).blob();
+    const bmp = await createImageBitmap(blob);
+    const scale = Math.min(1, 1100 / bmp.width);
+    const c = new OffscreenCanvas(Math.round(bmp.width * scale), Math.round(bmp.height * scale));
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const out = await c.convertToBlob({ type: "image/jpeg", quality: 0.7 });
+    const buf = new Uint8Array(await out.arrayBuffer());
+    let bin = "";
+    for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+    return "data:image/jpeg;base64," + btoa(bin);
+  } catch (e) {
+    console.warn("HoldUp screenshot failed:", e.message);
+    return null;
+  }
+}
+
 async function analyze({ url, linkText, page, preview }) {
   const s = await settings();
   if (!page && preview) page = await previewPage(url);
@@ -82,6 +103,7 @@ async function analyze({ url, linkText, page, preview }) {
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   (async () => {
     if (msg.type === "analyze") return reply(await analyze(msg));
+    if (msg.type === "capture" && sender.tab) return reply(await captureTab(sender.tab.windowId));
     if (msg.type === "settings") return reply(await settings());
     if (msg.type === "blocked") {
       const s = await settings();

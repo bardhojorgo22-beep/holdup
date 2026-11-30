@@ -51,7 +51,7 @@ export async function POST(req) {
     return json({ error: "That doesn't look like a website address." }, 400);
   }
 
-  const cacheKey = `${lang}|${url}|${body.linkText || ""}|${body.page ? 1 : 0}`;
+  const cacheKey = `${lang}|${url}|${body.linkText || ""}|${body.page ? 1 : 0}|${body.page?.screenshot ? 1 : 0}`;
   const cached = cache.get(cacheKey);
   if (cached && Date.now() - cached.t < 600000) return json(cached.v);
 
@@ -123,6 +123,7 @@ export async function POST(req) {
           explanation: ai.explanation,
           whatToDo: ai.what_to_do,
           redFlags: ai.red_flags,
+          looksLike: ai.looks_like_brand || "",
         }
       : null,
     aiUsed: !!ai,
@@ -130,6 +131,7 @@ export async function POST(req) {
     aiError: aiError ? "AI unavailable, used safety rules only" : null,
     disagreement,
     pageRead: !!page,
+    screenshotUsed: !!(ai && page?.screenshot),
     ms: Date.now() - started,
   };
   cache.set(cacheKey, { t: Date.now(), v: result });
