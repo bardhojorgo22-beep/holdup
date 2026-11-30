@@ -320,13 +320,15 @@
     <div class="p" role="dialog" aria-label="${esc(t.tricksTitle)}">
       <h3>🔍 ${esc(t.tricksTitle)}</h3>
       <ol>${items.map((f, i) => `<li><span class="n">${i + 1}</span><span>${esc(f.flag)}${f._where ? `<span class="w">${esc(f._where)}</span>` : ""}</span></li>`).join("")}</ol>
-      <div class="row"><button class="safe">${esc(t.goBack)}</button><button class="back">${esc(t.backToWarning)}</button></div>
+      <div class="row"><button class="safe">${esc(t.goBack)}</button><button class="back say" title="${esc(t.readAloud)}">🔊</button><button class="back goback">${esc(t.backToWarning)}</button></div>
     </div>`;
     document.documentElement.appendChild(panelHost);
     xrayParts.push(() => { shield.remove(); panelHost.remove(); });
     pr.querySelector(".safe").onclick = onSafe;
-    pr.querySelector(".back").onclick = onBack;
-    speak(t.tricksTitle + ". " + items.map((f, i) => `${i + 1}. ${f.flag}`).join(". "));
+    pr.querySelector(".goback").onclick = onBack;
+    const toSay = t.tricksTitle + ". " + items.map((f, i) => `${i + 1}. ${f.flag}`).join(". ");
+    pr.querySelector(".say").onclick = () => speak(toSay); // voice only when asked
+    xrayParts.push(() => { try { speechSynthesis.cancel(); } catch {} });
   }
 
   function esc(s) {

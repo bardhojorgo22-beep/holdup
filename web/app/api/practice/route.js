@@ -11,6 +11,9 @@ const TOPICS = [
   "pension or government benefit", "second-hand item sale", "travel booking", "a friend sharing photos",
 ];
 
+// Real companies and agencies the practice rounds must never name (the AI sometimes slips)
+const REAL_NAMES = /\b(hmrc|irs|amazon|paypal|apple|icloud|google|gmail|microsoft|windows|outlook|netflix|facebook|instagram|whatsapp|meta|dhl|fedex|ups|usps|royal mail|ebay|spotify|binance|coinbase|visa|mastercard|western union|moneygram|chase|wells fargo|bank of america|barclays|hsbc|santander|revolut|raiffeisen|bkt|intesa|vodafone|telegram|tiktok|steam|roblox|social security|medicare|nhs|police)\b/i;
+
 export async function POST(req) {
   let body = {};
   try { body = await req.json(); } catch {}
@@ -18,7 +21,11 @@ export async function POST(req) {
   const topic = TOPICS[Math.floor(Math.random() * TOPICS.length)];
   const channel = ["sms", "email", "whatsapp"][Math.floor(Math.random() * 3)];
   try {
-    const r = await askPractice({ wantScam, topic, channel });
+    let r = await askPractice({ wantScam, topic, channel });
+    for (let tries = 0; tries < 2 && REAL_NAMES.test(`${r.from} ${r.text} ${r.why}`); tries++) {
+      r = await askPractice({ wantScam, topic, channel }); // named a real company: write a new one
+    }
+    if (REAL_NAMES.test(`${r.from} ${r.text} ${r.why}`)) throw new Error("kept naming real companies");
     // Safety net: the clue must really be in the message, otherwise drop the highlight
     const all = `${r.from} ${r.text}`;
     if (r.clue && !all.includes(r.clue)) r.clue = "";

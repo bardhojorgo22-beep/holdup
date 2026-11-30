@@ -227,7 +227,7 @@ const PRACTICE_SCHEMA = {
 export async function askPractice({ wantScam, topic, channel }) {
   const prompt = `Write ONE realistic ${channel === "sms" ? "text message" : channel === "email" ? "email" : "WhatsApp message"} about "${topic}" for a scam-spotting practice game for older people.
 It must be ${wantScam ? "a SCAM, using one or two classic tricks (urgency, fake sender, strange link, request for money/codes/passwords, too-good-to-be-true)" : "a REAL, harmless message that might look a little worrying at first but has no scam signs"}.
-Safety rules: use ONLY made-up company names (never real brands), fictional phone numbers in the 555 range, and links ending in .top, .xyz or .example. No real people.
+Safety rules: use ONLY made-up names for companies, banks, couriers AND government offices (never real ones: no HMRC, IRS, Amazon, PayPal, DHL, Microsoft, WhatsApp, etc.; "Telegram" and "WhatsApp" must not appear either). Fictional phone numbers in the 555 range, links ending in .top, .xyz or .example. No real people.
 Keep it believable and short. Plain English.`;
   return runWithFallback([{ text: prompt }], PRACTICE_SCHEMA, 20000);
 }
