@@ -146,6 +146,18 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   return true; // async reply
 });
 
+// ---- Right-click "Is this safe?" ----
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({ id: "holdup-link", title: "Is this link safe? (HoldUp)", contexts: ["link"] });
+    chrome.contextMenus.create({ id: "holdup-page", title: "Is this page safe? (HoldUp)", contexts: ["page"] });
+  });
+});
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (!tab?.id) return;
+  chrome.tabs.sendMessage(tab.id, { type: "manualCheck", linkUrl: info.menuItemId === "holdup-link" ? info.linkUrl : null });
+});
+
 // ---- Download guard ----
 chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
   (async () => {

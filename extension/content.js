@@ -44,7 +44,7 @@
     if (inScamEmail) ruleSignals.unshift({ id: "in_scam_email", text: "This link is inside an email HoldUp flagged as a scam." });
     const ruleRes = { verdict: "danger", host: quick.host, signals: ruleSignals };
     const opts = {
-      kind: "link",
+      kind: isDownload ? "file" : "link",
       host: quick.host,
       onSafe: closeOverlay,
       onContinue: () => { closeOverlay(); allowOnce.add(href); go(href, newTab, a); },
@@ -85,7 +85,8 @@
   let scanned = false;
   async function scanPage() {
     if (!S.enabled || overlayOpen || scanned) return;
-    if (sessionStorage.getItem("holdup-ok-" + location.hostname)) return;
+    const pageKey = "holdup-page-ok-" + location.origin + location.pathname;
+    if (sessionStorage.getItem(pageKey)) return;
     if (R.isTrusted(location.hostname)) return; // well-known sites (Google, YouTube…): search results talk about scams all the time
     const f = pageFeatures();
     const u = R.analyzeUrl(location.href);
@@ -97,7 +98,7 @@
     // Checked quietly in the background: you only see something if there's a problem.
     const shot = await send({ type: "capture" });
     const res = await send({ type: "analyze", url: location.href, page: { ...f, screenshot: shot || undefined } });
-    if (!res || res.verdict === "safe") { sessionStorage.setItem("holdup-ok-" + location.hostname, "1"); return; }
+    if (!res || res.verdict === "safe") { sessionStorage.setItem(pageKey, "1"); return; } // only THIS page, not the whole site
     if (overlayOpen) return;
     send({ type: "blocked" });
     showWarning(res, {
@@ -107,13 +108,13 @@
         if (history.length > 1) history.back();
         else send({ type: "goSafe" });
       },
-      onContinue: () => { sessionStorage.setItem("holdup-ok-" + location.hostname, "1"); closeOverlay(); },
+      onContinue: () => { sessionStorage.setItem(pageKey, "1"); sessionStorage.setItem("holdup-pw-ok-" + location.hostname, "1"); closeOverlay(); },
     });
   }
 
   // ---------- 2b. Password guard ----------
   // The moment someone starts typing a password on a site we haven't checked, pause and check it first.
-  const okKey = () => "holdup-ok-" + location.hostname;
+  const okKey = () => "holdup-pw-ok-" + location.hostname;
   let guarding = false;
   document.addEventListener("keydown", async (e) => {
     const el = e.target;
@@ -184,7 +185,8 @@
     const ai = res.ai && res.ai.verdict !== "safe" ? res.ai : null;
     const title = danger ? t.dangerTitle : t.cautionTitle;
     const sub = (ai && ai.explanation) ||
-      (danger ? (kind === "link" ? t.dangerLink : t.dangerPage) : (kind === "link" ? t.cautionLink : t.cautionPage));
+      (kind === "file" ? t.dangerFile :
+      danger ? (kind === "link" ? t.dangerLink : t.dangerPage) : (kind === "link" ? t.cautionLink : t.cautionPage));
     const pwNote = kind === "password" ? `<p class="todo">🔒 ${esc(t.pwBlocked)}</p>` : "";
     const todo = ai && ai.whatToDo;
 
@@ -211,7 +213,7 @@
       ${pwNote}
       ${todo ? `<p class="todo">👉 ${esc(todo)}</p>` : ""}
       ${reasons.length ? `<div class="why"><b>${esc(t.why)}</b><ul>${reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>` : ""}
-      <button class="safe">${esc(kind === "link" ? t.stayHere.toUpperCase() : t.goBack)}</button>
+      <button class="safe">${esc(kind === "link" || kind === "file" ? t.stayHere.toUpperCase() : t.goBack)}</button>
       ${fam}
       <button class="cont">${esc(t.continueAnyway)}</button>
       <div class="meta">HoldUp · ${esc(meta)}</div>`;
@@ -240,6 +242,7 @@
     .bg.checking { background: rgba(10,12,18,.88); }
     .bg.danger { background: #b80f0f; }
     .bg.caution { background: #b36b00; }
+    .bg.safe { background: #137a43; }
     .box { position: fixed; inset: 0; overflow: auto; display: flex; flex-direction: column; align-items: center;
       justify-content: safe center; text-align: center; padding: 28px 24px; color: #fff;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
@@ -262,6 +265,45 @@
     .spinner { width: 70px; height: 70px; border: 8px solid rgba(255,255,255,.25); border-top-color: #fff; border-radius: 50%;
       animation: spin 0.9s linear infinite; margin-bottom: 24px; }
     @keyframes spin { to { transform: rotate(360deg); } }`;
+
+  // ---------- 4. Right-click "Is this safe?" ----------
+  let lastRightClicked = null;
+  document.addEventListener("contextmenu", (e) => { lastRightClicked = e.target.closest && e.target.closest("a[href]"); }, true);
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg.type !== "manualCheck") return;
+    const isLink = !!msg.linkUrl;
+    const url = msg.linkUrl || location.href;
+    const linkText = isLink && lastRightClicked ? (lastRightClicked.innerText || "").trim().slice(0, 200) : "";
+    showChecking(false);
+    const req = isLink
+      ? send({ type: "analyze", url, linkText, preview: true })
+      : send({ type: "analyze", url, page: pageFeatures() });
+    req.then((res) => {
+      if (!res || res.verdict === "safe") return showSafe(res?.host || new URL(url).hostname);
+      showWarning(res, {
+        kind: isLink ? "link" : "page",
+        host: res.host,
+        onSafe: isLink ? closeOverlay : () => { if (history.length > 1) history.back(); else send({ type: "goSafe" }); },
+        onContinue: isLink ? () => { closeOverlay(); allowOnce.add(url); location.href = url; } : closeOverlay,
+      });
+    });
+  });
+
+  function showSafe(siteHost) {
+    mount();
+    const t = T();
+    escAction = closeOverlay;
+    root.querySelector(".bg").className = "bg safe";
+    root.querySelector(".box").innerHTML = `
+      <div class="icon">✅</div>
+      <h1>${esc(t.safeTitle)}</h1>
+      <p class="sub">${esc(t.safeSub)}</p>
+      <button class="safe">${esc(t.gotIt)}</button>
+      <div class="meta">HoldUp · ${esc(siteHost || "")}</div>`;
+    const b = root.querySelector(".safe");
+    b.onclick = closeOverlay;
+    setTimeout(() => b.focus(), 30);
+  }
 
   // ---------- start ----------
   send({ type: "settings" }).then((s) => {

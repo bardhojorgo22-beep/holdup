@@ -408,7 +408,8 @@ const TWO_PART_TLDS = [
   }
 
   function cap(s) {
-    const names = { ealbania: "e-Albania", postashqiptare: "Posta Shqiptare", bkt: "BKT", dhl: "DHL", ups: "UPS" };
+    const names = { ealbania: "e-Albania", postashqiptare: "Posta Shqiptare", bkt: "BKT", dhl: "DHL", ups: "UPS",
+      paypal: "PayPal", icloud: "iCloud", whatsapp: "WhatsApp", fedex: "FedEx" };
     return names[s] || s.charAt(0).toUpperCase() + s.slice(1);
   }
 

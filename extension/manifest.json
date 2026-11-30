@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "HoldUp: Scam Stopper",
   "short_name": "HoldUp",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Stops you before you open a scam: links, pages, passwords, downloads and Gmail. Big, clear warnings anyone can understand.",
   "icons": {
     "16": "icons/16.png",
@@ -19,7 +19,8 @@
   "permissions": [
     "storage",
     "downloads",
-    "tabs"
+    "tabs",
+    "contextMenus"
   ],
   "host_permissions": [
     "<all_urls>"
