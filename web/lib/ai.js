@@ -1,7 +1,9 @@
 // Asks Gemini to judge a page, using ONLY the evidence we collected.
 // The AI must point to evidence for every red flag, so it can't just make things up.
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+// Tried in order: if one is busy/unavailable, the next one is used.
+const MODELS = [process.env.GEMINI_MODEL || "gemini-3.8-flash", "gemini-flash-latest", "gemini-flash-lite-latest"]
+  .filter((m, i, a) => m && a.indexOf(m) === i);
 
 const SCHEMA = {
   type: "OBJECT",
@@ -54,25 +56,56 @@ Asks for card number: ${page?.hasCardField ? "yes" : "no"}
 Page text (first part): ${page?.text ? page.text.slice(0, 3500) : "(page could not be read)"}`;
 }
 
+async function callModel(model, prompt, key, { lowThinking, timeoutMs }) {
+  const generationConfig = {
+    temperature: 0.2,
+    responseMimeType: "application/json",
+    responseSchema: SCHEMA,
+  };
+  // Keep "thinking" short so the person isn't left waiting.
+  if (lowThinking) generationConfig.thinkingConfig = { thinkingLevel: "low" };
+
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": key },
+    signal: AbortSignal.timeout(timeoutMs),
+    body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig }),
+  });
+  if (!res.ok) {
+    const body = (await res.text()).slice(0, 300);
+    const err = new Error(`Gemini ${model} ${res.status}: ${body}`);
+    err.status = res.status;
+    err.body = body;
+    throw err;
+  }
+  const data = await res.json();
+  const text = data?.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text || "").join("") || "";
+  return JSON.parse(text);
+}
+
 export async function askAI(input) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error("GEMINI_API_KEY is not set");
+  const prompt = buildPrompt(input);
+  const deadline = Date.now() + 22000; // whole AI step must finish in ~22s
+  const errors = [];
 
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-goog-api-key": key },
-    signal: AbortSignal.timeout(12000),
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: buildPrompt(input) }] }],
-      generationConfig: {
-        temperature: 0.2,
-        responseMimeType: "application/json",
-        responseSchema: SCHEMA,
-      },
-    }),
-  });
-  if (!res.ok) throw new Error(`Gemini error ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") || "";
-  return JSON.parse(text);
+  for (const model of MODELS) {
+    let lowThinking = true;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const left = deadline - Date.now();
+      if (left < 2500) break;
+      try {
+        return await callModel(model, prompt, key, { lowThinking, timeoutMs: Math.min(left, 15000) });
+      } catch (e) {
+        errors.push(e.message.slice(0, 160));
+        // This model doesn't support the thinking setting: try again without it.
+        if (e.status === 400 && /thinking/i.test(e.body || "")) { lowThinking = false; continue; }
+        // Busy: wait a moment and retry once, then move to the next model.
+        if (e.status === 503 || e.status === 429) { await new Promise((r) => setTimeout(r, 700)); continue; }
+        break; // 404 / other errors / timeout: next model
+      }
+    }
+  }
+  throw new Error("All models failed: " + errors.join(" || "));
 }

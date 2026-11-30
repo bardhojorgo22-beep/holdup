@@ -5,11 +5,11 @@ const T = {
   en: { placeholder: "Paste a link you're not sure about…", check: "Check it", checking: "Checking…",
     safe: "LOOKS OK", caution: "BE CAREFUL", danger: "STOP. DON'T OPEN THIS.",
     why: "Why:", rules: "Safety rules that fired", ai: "AI double-check", age: "Website age",
-    days: "days", unknown: "unknown", notreg: "doesn't exist", noai: "AI was skipped (well-known site, nothing suspicious)" },
+    days: "days", unknown: "unknown", notreg: "doesn't exist", noai: "AI was skipped (well-known site, nothing suspicious)", aifail: "AI busy right now, safety rules only" },
   sq: { placeholder: "Ngjit një lidhje për të cilën nuk je i sigurt…", check: "Kontrolloje", checking: "Duke kontrolluar…",
     safe: "DUKET MIRË", caution: "KI KUJDES", danger: "NDALO. MOS E HAP.",
     why: "Pse:", rules: "Rregullat e sigurisë që u aktivizuan", ai: "Kontrolli me AI", age: "Mosha e faqes",
-    days: "ditë", unknown: "e panjohur", notreg: "nuk ekziston", noai: "AI u anashkalua (faqe e njohur, asgjë e dyshimtë)" },
+    days: "ditë", unknown: "e panjohur", notreg: "nuk ekziston", noai: "AI u anashkalua (faqe e njohur, asgjë e dyshimtë)", aifail: "AI është e zënë tani, vetëm rregullat e sigurisë" },
 };
 
 export default function Checker() {
@@ -74,7 +74,7 @@ export default function Checker() {
             </>
           )}
           <div className="meta">
-            {t.age}: {age == null ? t.unknown : age === -1 ? t.notreg : `${age} ${t.days}`} · {t.ai}: {res.aiUsed ? `${res.ai.verdict} (${res.ai.confidence}%)` : t.noai}
+            {t.age}: {age == null ? t.unknown : age === -1 ? t.notreg : `${age} ${t.days}`} · {t.ai}: {res.aiUsed ? `${res.ai.verdict} (${res.ai.confidence}%)` : res.aiError ? t.aifail : t.noai}
             {res.disagreement && " · rules and AI disagreed, so we chose the safer warning"} · {res.ms} ms
           </div>
         </div>

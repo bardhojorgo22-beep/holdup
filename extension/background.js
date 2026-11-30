@@ -69,7 +69,7 @@ async function analyze({ url, linkText, page, preview }) {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ url, linkText, page, lang: s.lang }),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(28000),
     });
     if (!res.ok) throw new Error("backend " + res.status);
     return await res.json();
