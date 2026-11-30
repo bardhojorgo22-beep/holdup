@@ -84,7 +84,23 @@
   const SUSPICIOUS_TLDS = [
     "zip", "mov", "xyz", "top", "click", "country", "gq", "tk", "ml", "cf", "ga",
     "work", "rest", "loan", "support", "cam", "icu", "buzz", "monster", "sbs", "cfd",
+    "live", "online", "site", "fun", "lol", "bond", "quest", "beauty", "hair", "autos", "boats", "mom",
+    "cyou", "bar", "best", "win", "bid", "men", "date", "kim", "party", "review", "stream", "trade", "cc",
   ];
+
+  // Free website builders and hosts: anyone can make a site here in a minute, so scammers love them
+  const FREE_HOSTS = [
+    "pages.dev", "workers.dev", "r2.dev", "weeblysite.com", "weebly.com", "framer.app", "framer.website", "blogspot.com",
+    "github.io", "netlify.app", "vercel.app", "web.app", "firebaseapp.com", "glitch.me", "wixsite.com", "square.site",
+    "godaddysites.com", "webflow.io", "onrender.com", "herokuapp.com", "000webhostapp.com", "carrd.co", "jimdosite.com",
+    "mystrikingly.com", "site123.me", "webnode.page", "ipfs.io", "dweb.link", "gitbook.io", "notion.site", "replit.app",
+    "surge.sh", "glide.page", "tilda.ws", "yolasite.com", "sites.google.com", "forms.gle", "bit.ly",
+  ];
+
+  // Words that show up in phishing addresses again and again
+  // Stronger list for the website NAME itself (plain "login." is common on real sites, so it's not here)
+  const PHISHY_HOST = /(isign|icloud|lcloud|appleid|apple-id|findmy|find-my|lost-?id|lost-?device|trezor|trezer|ledger-?live|metamask|walletconnect|seed-?phrase|recovery-?phrase|appeal|unlock|suspend|verif|account-?update|secure-?update|redeliver|customs-?fee|hadiah|oferta|airdrop|giveaway|outlook-?web|office-?365|o365-|docusign-|wetransfer-|dropbox-?file)/i;
+  const PHISHY = /(isign|icloud|lcloud|appleid|apple-id|findmy|find-my|lost-?id|lost-?device|trezor|trezer|ledger|metamask|walletconnect|seed-?phrase|recovery-?phrase|appeal|unlock|suspend|verif|signin|sign-in|log-?in|logon|account-?update|secure-?update|billing|refund|parcel|redeliver|customs|hadiah|oferta|airdrop|claim|bonus|giveaway|support-?center|helpdesk|webmail|outlook-?web|office-?365|o365|sharepoint|docusign|wetransfer|dropbox-?file)/i;
 
   const SHORTENERS = [
     "bit.ly", "tinyurl.com", "cutt.ly", "is.gd", "rb.gy", "t.ly", "shorturl.at",
@@ -119,7 +135,8 @@ const TWO_PART_TLDS = [
     const parts = host.split(".");
     if (parts.length <= 2) return host;
     const lastTwo = parts.slice(-2).join(".");
-    if (TWO_PART_TLDS.includes(lastTwo)) return parts.slice(-3).join(".");
+    // amazon.com.be, yahoo.co.jp, bkt.com.al: "com.be" is an ending, not the site
+    if (TWO_PART_TLDS.includes(lastTwo) || /^(com|co|net|org|gov|edu|ac|or|ne|go)\.[a-z]{2}$/.test(lastTwo)) return parts.slice(-3).join(".");
     return lastTwo;
   }
 
@@ -176,7 +193,7 @@ const TWO_PART_TLDS = [
         "Kjo adresë është vetëm numra në vend të një emri normal faqeje. Kompanitë e vërteta nuk e bëjnë këtë."));
 
     if (host.includes("xn--"))
-      signals.push(sig("punycode", 35,
+      signals.push(sig("punycode", 20,
         "The website name uses hidden look-alike letters to copy a real name.",
         "Emri i faqes përdor shkronja të fshehura që ngjajnë me një emër të vërtetë."));
 
@@ -188,6 +205,7 @@ const TWO_PART_TLDS = [
       list.some((t) => t === brand || (brand.length >= 5 && t.startsWith(brand)) || (brand.length >= 6 && t.includes(brand)));
     for (const brand of Object.keys(BRANDS)) {
       if (isOfficial(brand, host)) continue;
+      if (reg.split(".")[0] === brand) continue; // the brand's own name with a country ending (amazon.com.be): judged by the copycat + age checks
       const rawHit = tokenHit(tokens, brand);
       const normHit = tokenHit(normTokens, brand) || tokenHit(host.split(/[.-]/).map(normalize), brand);
       if (normHit && !rawHit) {
@@ -212,9 +230,9 @@ const TWO_PART_TLDS = [
     if (!signals.some((x) => x.id.startsWith("lookalike_") || x.id.startsWith("brand_in_fake_domain_")) && !isTrusted(host)) {
       const cc = copycatOf(reg);
       if (cc)
-        signals.push(sig("copycat_" + cc.name, cc.dist === 0 ? 25 : cc.extra ? 30 : 55,
+        signals.push(sig("copycat_" + cc.name, cc.dist === 0 ? (host.includes(cc.name + ".com.") ? 35 : 15) : cc.extra ? 30 : 55,
           cc.dist === 0
-            ? `This website copies the name of "${cc.real}" but is a different website. Copies of popular sites often spread viruses.`
+            ? `This website uses the name "${cc.name}" with a different ending than the real "${cc.real}". It may be a copy.`
             : cc.extra
             ? `This address looks like "${cc.real}" with extra letters added. Fake copies of popular sites often spread viruses.`
             : `This address is a copy of "${cc.real}" with ${cc.dist === 1 ? "one letter" : "two letters"} changed. Fake copies of popular sites often spread viruses or steal accounts.`,
@@ -222,6 +240,42 @@ const TWO_PART_TLDS = [
             ? `Kjo faqe kopjon emrin e "${cc.real}" por është faqe tjetër.`
             : `Kjo adresë është kopje e "${cc.real}" me ${cc.dist === 1 ? "një shkronjë" : "dy shkronja"} të ndryshuar.`));
     }
+
+    // A fake website address hidden at the start: allegro.pl-offer123.sbs, paypal.com-secure.xyz
+    const fakeLead = host.match(/^(?:www\.)?([a-z0-9-]+\.(?:com|net|org|pl|de|it|fr|es|uk|al|gr|co|us|ca))[-.](?=[a-z0-9])/);
+    if (fakeLead && !reg.startsWith(fakeLead[1]) && !isTrusted(host))
+      signals.push(sig("fake_domain_in_name", 45,
+        `The address starts with "${fakeLead[1]}" to look real, but the website is really "${reg}".`,
+        `Adresa fillon me "${fakeLead[1]}" për t'u dukur e vërtetë, por faqja në fakt është "${reg}".`));
+
+    // Free website builders
+    const onFreeHost = FREE_HOSTS.find((f) => host.endsWith("." + f));
+    if (onFreeHost)
+      signals.push(sig("free_hosting", 20,
+        `This website was made on a free website builder (${onFreeHost}). Anyone can make one in a minute, and scammers often do.`,
+        `Kjo faqe u bë me një ndërtues falas faqesh (${onFreeHost}). Kushdo mund ta bëjë në një minutë, dhe mashtruesit e bëjnë shpesh.`));
+
+    // Phishing words in the website name (strong) or in the rest of the address (weak)
+    const officialSomewhere = Object.keys(BRANDS).some((b) => isOfficial(b, host)) || isTrusted(host);
+    if (!officialSomewhere) {
+      const hw = host.match(PHISHY_HOST);
+      const pw = (u.pathname + u.search).match(PHISHY);
+      if (hw)
+        signals.push(sig("phishy_name", 25,
+          `The website name contains "${hw[0]}", a word scam sites use to look like a login or account page.`,
+          `Emri i faqes përmban "${hw[0]}", një fjalë që faqet mashtruese përdorin për t'u dukur si faqe hyrjeje.`));
+      else if (pw && (onFreeHost || SUSPICIOUS_TLDS.includes(tld)))
+        signals.push(sig("phishy_path", 15,
+          `The address contains "${pw[0]}" on a cheap or free website, a common scam pattern.`,
+          `Adresa përmban "${pw[0]}" në një faqe të lirë ose falas, një model i zakonshëm mashtrimi.`));
+    }
+
+    // Random-looking names (lots of numbers or dashes): rarely a real business
+    const firstLabel = host.replace(/^www\./, "").split(".")[0];
+    if ((firstLabel.match(/\d/g) || []).length >= 6 || (firstLabel.match(/-/g) || []).length >= 4)
+      signals.push(sig("random_name", 15,
+        "The website name looks random (lots of numbers or dashes). Real businesses don't name themselves like that.",
+        "Emri i faqes duket i rastësishëm (shumë numra ose viza). Bizneset e vërteta nuk e quajnë veten kështu."));
 
     if (SUSPICIOUS_TLDS.includes(tld))
       signals.push(sig("cheap_tld", 15,
@@ -244,7 +298,7 @@ const TWO_PART_TLDS = [
         "Emri i faqes është jashtëzakonisht i gjatë dhe ngatërrues, një dredhi e zakonshme."));
 
     if (/(login|signin|verify|verification|secure|account|update|wallet|unlock|suspend|confirm)/.test(host))
-      signals.push(sig("scary_words_in_name", 15,
+      signals.push(sig("scary_words_in_name", 10,
         "The website name uses words like 'verify' or 'secure' to look official.",
         "Emri i faqes përdor fjalë si 'verifiko' ose 'sigurt' për t'u dukur zyrtare."));
 
