@@ -30,14 +30,15 @@ export async function POST(req) {
   } catch {
     return json({ error: "Bad request" }, 400);
   }
+  const text = String(body.text || "").trim().slice(0, 6000);
   const m = String(body.image || "").match(/^data:(image\/(png|jpeg|jpg|webp));base64,(.+)$/);
-  if (!m) return json({ error: "Please upload a picture (PNG or JPG)." }, 400);
-  if (m[3].length > 6_000_000) return json({ error: "Picture is too big." }, 400);
+  if (!m && !text) return json({ error: "Please upload a picture or paste the message." }, 400);
+  if (m && m[3].length > 6_000_000) return json({ error: "Picture is too big." }, 400);
 
   const started = Date.now();
   let ai;
   try {
-    ai = await askVision({ mime: m[1], data: m[3], note: String(body.note || "").slice(0, 500) });
+    ai = await askVision({ mime: m?.[1], data: m?.[3], text: m ? "" : text, note: String(body.note || "").slice(0, 500) });
   } catch (e) {
     console.error("Vision error:", e.message);
     return json({ error: "The AI is busy right now. Please try again in a minute." }, 503);
@@ -45,13 +46,18 @@ export async function POST(req) {
 
   // Check every link the AI found with the normal rules + website age
   const links = [];
-  for (const raw of (ai.links || []).slice(0, 5)) {
+  const found = [...(ai.links || [])];
+  if (text) for (const u of text.match(/\b((https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(\/[^\s"'<>]*)?)/gi) || [])
+    if (!found.some((f) => String(f.url).includes(u.replace(/^https?:\/\//, "")))) found.push({ url: u });
+  const seen = new Set();
+  for (const raw of found.slice(0, 6)) {
     let url = String(raw.url || "").trim();
     if (!url) continue;
     if (!/^https?:\/\//i.test(url)) url = "https://" + url;
     let check;
     try {
-      new URL(url);
+      if (seen.has(new URL(url).hostname)) continue;
+      seen.add(new URL(url).hostname);
       check = Rules.analyzeUrl(url, raw.shown_text || "");
     } catch {
       continue;

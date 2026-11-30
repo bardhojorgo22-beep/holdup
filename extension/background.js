@@ -104,6 +104,20 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   (async () => {
     if (msg.type === "analyze") return reply(await analyze(msg));
     if (msg.type === "capture" && sender.tab) return reply(await captureTab(sender.tab.windowId));
+    if (msg.type === "analyzeEmail") {
+      const s = await settings();
+      try {
+        const res = await fetch(s.apiBase.replace(/\/$/, "") + "/api/analyze-email", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(msg.email),
+          signal: AbortSignal.timeout(28000),
+        });
+        return reply(res.ok ? await res.json() : null);
+      } catch {
+        return reply(null); // gmail.js falls back to the local rules
+      }
+    }
     if (msg.type === "settings") return reply(await settings());
     if (msg.type === "blocked") {
       const s = await settings();

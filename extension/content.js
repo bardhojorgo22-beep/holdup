@@ -19,34 +19,42 @@
     if (!S.enabled || e.button !== 0) return;
     const a = e.target.closest && e.target.closest("a[href]");
     if (!a) return;
-    const href = a.href;
+    let href = a.href;
+    // Gmail and Google wrap links as google.com/url?q=REAL: check the real address
+    try {
+      const u = new URL(href);
+      if (/(^|\.)google\.[a-z.]+$/.test(u.hostname) && u.pathname === "/url" && u.searchParams.get("q")) href = u.searchParams.get("q");
+    } catch {}
     if (!/^https?:/i.test(href) || allowOnce.has(href)) return;
     if (href.split("#")[0] === location.href.split("#")[0]) return;
 
     const linkText = (a.innerText || a.textContent || "").trim().slice(0, 200);
     const quick = R.analyzeUrl(href, linkText);
-    if (quick.score < R.THRESHOLDS.suspicious) return; // nothing suspicious: let it through
+    if (quick.score < R.THRESHOLDS.suspicious && a.dataset.holdupRisky !== "1") return; // nothing suspicious: let it through
 
+    const inScamEmail = a.dataset.holdupRisky === "1"; // marked by the Gmail guard
+    if (!inScamEmail && quick.score < R.THRESHOLDS.danger) return; // only "maybe": let it open, the page check on arrival takes over
+
+    // The rules alone already say this is dangerous: stop it instantly, then let the AI fill in the explanation.
     e.preventDefault();
     e.stopImmediatePropagation();
     const newTab = a.target === "_blank" || e.ctrlKey || e.metaKey;
     const isDownload = a.hasAttribute("download") || R.analyzeFileName(href.split("/").pop()).score > 0;
-
-    showChecking();
+    const ruleSignals = quick.signals.map((s) => ({ id: s.id, text: s[S.lang] || s.en }));
+    if (inScamEmail) ruleSignals.unshift({ id: "in_scam_email", text: "This link is inside an email HoldUp flagged as a scam." });
+    const ruleRes = { verdict: "danger", host: quick.host, signals: ruleSignals };
+    const opts = {
+      kind: "link",
+      host: quick.host,
+      onSafe: closeOverlay,
+      onContinue: () => { closeOverlay(); allowOnce.add(href); go(href, newTab, a); },
+    };
+    send({ type: "blocked" });
+    showWarning(ruleRes, opts);
     send({ type: "analyze", url: href, linkText, preview: !isDownload }).then((res) => {
-      res = res || { verdict: quick.score >= 60 ? "danger" : "caution", signals: quick.signals.map((s) => ({ id: s.id, text: s[S.lang] || s.en })) };
-      if (res.verdict === "safe") {
-        closeOverlay();
-        go(href, newTab, a);
-        return;
-      }
-      send({ type: "blocked" });
-      showWarning(res, {
-        kind: "link",
-        host: res.host || quick.host,
-        onSafe: closeOverlay,
-        onContinue: () => { closeOverlay(); allowOnce.add(href); go(href, newTab, a); },
-      });
+      if (!res || !overlayOpen) return;
+      if (res.verdict === "safe") return; // keep the rules' warning: the server never clears a rules-only danger without a reason
+      showWarning(res, opts); // same warning, now with the AI's plain-language explanation
     });
   }
 
@@ -86,10 +94,11 @@
     if (score < R.THRESHOLDS.suspicious) return;
     scanned = true;
 
-    const shot = await send({ type: "capture" }); // before our overlay covers the page
-    showChecking(true);
+    // Checked quietly in the background: you only see something if there's a problem.
+    const shot = await send({ type: "capture" });
     const res = await send({ type: "analyze", url: location.href, page: { ...f, screenshot: shot || undefined } });
-    if (!res || res.verdict === "safe") { sessionStorage.setItem("holdup-ok-" + location.hostname, "1"); closeOverlay(); return; }
+    if (!res || res.verdict === "safe") { sessionStorage.setItem("holdup-ok-" + location.hostname, "1"); return; }
+    if (overlayOpen) return;
     send({ type: "blocked" });
     showWarning(res, {
       kind: "page",

@@ -17,8 +17,10 @@ async function render() {
   $("familyPhone").value = s.familyPhone;
   $("apiBase").value = s.apiBase;
   $("status").className = "status" + (s.enabled ? "" : " off");
-  $("status").textContent = (s.enabled ? t.on : t.off) + (s.blocked ? t.blocked(s.blocked) : "");
+  $("status").textContent = s.enabled ? t.on : t.off;
+  $("count").textContent = s.blocked || 0;
   $("demo").href = s.apiBase.replace(/\/$/, "") + "/demo";
+  $("check").href = s.apiBase.replace(/\/$/, "") + "/check";
 }
 
 async function save() {

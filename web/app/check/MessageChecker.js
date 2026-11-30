@@ -39,15 +39,25 @@ export default function MessageChecker() {
   const fileRef = useRef(null);
   const resultRef = useRef(null);
 
-  async function check(blob) {
+  const [text, setText] = useState("");
+  const [installHint, setInstallHint] = useState(false);
+
+  async function check(blob, pastedText) {
     setErr(""); setRes(null); setBusy(true);
     try {
-      const image = await toSmallJpeg(blob);
-      setPreview(image);
+      let payload;
+      if (pastedText) {
+        setPreview(null);
+        payload = { text: pastedText };
+      } else {
+        const image = await toSmallJpeg(blob);
+        setPreview(image);
+        payload = { image };
+      }
       const r = await fetch("/api/analyze-image", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ image }),
+        body: JSON.stringify(payload),
       });
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || "Something went wrong");
@@ -64,6 +74,23 @@ export default function MessageChecker() {
     const blob = await fetch(src).then((r) => r.blob());
     check(blob);
   }
+
+  // Something shared from another app on the phone (see public/sw.js)
+  useEffect(() => {
+    const shared = new URLSearchParams(location.search).get("shared");
+    setInstallHint(/Android/i.test(navigator.userAgent) && !window.matchMedia("(display-mode: standalone)").matches);
+    if (!shared || !("caches" in window)) return;
+    (async () => {
+      const cache = await caches.open("holdup-share");
+      const key = shared === "image" ? "/shared-image" : "/shared-text";
+      const r = await cache.match(key);
+      if (!r) return;
+      await cache.delete(key);
+      history.replaceState(null, "", "/check");
+      if (shared === "image") check(await r.blob());
+      else { const t = await r.text(); setText(t); check(null, t); }
+    })();
+  }, []);
 
   // Paste a screenshot with Ctrl+V on a computer
   useEffect(() => {
@@ -98,6 +125,28 @@ export default function MessageChecker() {
           onChange={(e) => e.target.files?.[0] && check(e.target.files[0])}
         />
       </div>
+
+      <div className="orText">or paste the message text</div>
+      <form
+        className="checker"
+        onSubmit={(e) => { e.preventDefault(); if (text.trim()) check(null, text.trim()); }}
+      >
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Paste the text, WhatsApp or email here…"
+          rows={3}
+          aria-label="Message text"
+        />
+        <button className="btn primary" disabled={busy || !text.trim()}>Check it</button>
+      </form>
+
+      {installHint && (
+        <div className="hint">
+          📲 <b>Tip:</b> tap the browser menu (⋮) → <b>Add to Home screen</b>. Then you can share any screenshot or
+          message straight to HoldUp from WhatsApp, Messages or your Gallery.
+        </div>
+      )}
 
       <p style={{ color: "var(--muted)", fontSize: 15, margin: "18px 0 8px" }}>No screenshot handy? Try an example:</p>
       <div className="examples">
@@ -155,8 +204,8 @@ export default function MessageChecker() {
                       ? `Website age: ${l.domainAgeDays < 365 ? l.domainAgeDays + " days" : Math.floor(l.domainAgeDays / 365) + " years"}`
                       : ""}
                   </div>
-                  {l.reasons.length > 0 && (
-                    <ul>{l.reasons.slice(0, 3).map((r, i) => <li key={i}>{r}</li>)}</ul>
+                  {l.reasons.filter((r) => !/doesn't officially exist/.test(r)).length > 0 && (
+                    <ul>{l.reasons.filter((r) => !/doesn't officially exist/.test(r)).slice(0, 3).map((r, i) => <li key={i}>{r}</li>)}</ul>
                   )}
                 </div>
               ))}

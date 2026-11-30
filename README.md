@@ -13,7 +13,8 @@ Older and non-technical people lose money and accounts to these every day, and t
 that do exist are small, technical, and easy to click past.
 
 ## How it works
-1. **Instant safety rules (no AI):** look-alike names (`paypa1.com`), a link that *says* one site but goes
+1. **Instant safety rules (no AI):** look-alike names (`paypa1.com`), copycats of popular sites one or two letters off
+   (`1377x.is`, `faceboook.com`, `googIe.com`), a link that *says* one site but goes
    to another, fake login pages for brands on the wrong website, "call this number" virus scares,
    prize/package-fee scams, programs disguised as documents (`Invoice.pdf.exe`).
 2. **Fact check:** looks up how old the website is (public RDAP registry). Scam sites are usually days old.
@@ -28,7 +29,13 @@ For links, HoldUp reads the target page's text **before it opens**, without runn
 pauses the keystroke, checks the page (including what it *looks* like: a page copying a bank's design on the
 wrong website is caught even if the text is clean) and only then lets you type.
 
-**Phone scams (`/check`):** most scams reach parents by text, WhatsApp or email on their phone, where no extension
+**Gmail guard:** when you open an email in Gmail, HoldUp checks who really sent it (a "PayPal" email from a Gmail
+address, a look-alike sender), its links and its wording. Scam emails get a big warning bar on top and their links are
+blocked. Every email is checked by the safety rules on your computer; only emails that already look suspicious are sent
+to the AI, so normal emails never leave your computer.
+
+**Phone scams (`/check`):** works as an installable app: on Android, add it to the home screen and share any screenshot
+or message to HoldUp straight from WhatsApp, Messages or the Gallery. most scams reach parents by text, WhatsApp or email on their phone, where no extension
 can help. Upload a screenshot: vision AI reads the message and lists every link, and **every link is then checked by
 the same safety rules + website-age lookup**. If a link is dangerous, the message is marked dangerous even if the AI missed it.
 
@@ -38,6 +45,8 @@ the same safety rules + website-age lookup**. If a link is dangerous, the messag
   that case or right before a password is typed on an unknown site, is shrunk, sent once, and never stored.
 - **Uploaded screenshots aren't saved.** They're used for one check and discarded.
 - **Rules and AI check each other.** If the AI says "safe" but a strong rule fired, the user still gets a warning.
+  Facts the AI can't see from the page (a copycat address, a link that lies about where it goes, a website that
+  doesn't exist) can never be overruled by the AI.
   If only the AI is worried and it's not confident, it says "be careful", not "danger".
 - **It explains, so people learn.** Every warning names the trick in one sentence.
 - **Limitations:** it's a safety layer, not antivirus. It can miss scams with no text clues and can occasionally
@@ -46,7 +55,8 @@ the same safety rules + website-age lookup**. If a link is dangerous, the messag
 ## Project structure
 ```
 extension/   Chrome/Brave/Edge extension (Manifest V3)
-  content.js     checks links before they open + pages when they load, shows the warning
+  content.js     checks links before they open + pages when they load (in the background), password guard, the warning
+  gmail.js       Gmail guard
   background.js  talks to the backend, guards downloads, settings
   rules.js       safety rules (copied from web/lib/heuristics.cjs)
 web/         Next.js site + API (deploy to Vercel)

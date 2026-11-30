@@ -75,6 +75,8 @@
       if (name.length < 5) continue;
       const dist = editDistance(label, name);
       if (dist === 0 || dist <= (name.length >= 9 ? 2 : 1)) return { name, real: real[0], dist };
+      // Popular name with a few extra characters stuck on: 1337xxx, 1337xto, googlee
+      if (label.startsWith(name) && label.length - name.length <= 3) return { name, real: real[0], dist: label.length - name.length, extra: true };
     }
     return null;
   }
@@ -210,9 +212,11 @@ const TWO_PART_TLDS = [
     if (!signals.some((x) => x.id.startsWith("lookalike_") || x.id.startsWith("brand_in_fake_domain_")) && !isTrusted(host)) {
       const cc = copycatOf(reg);
       if (cc)
-        signals.push(sig("copycat_" + cc.name, cc.dist === 0 ? 25 : 55,
+        signals.push(sig("copycat_" + cc.name, cc.dist === 0 ? 25 : cc.extra ? 30 : 55,
           cc.dist === 0
             ? `This website copies the name of "${cc.real}" but is a different website. Copies of popular sites often spread viruses.`
+            : cc.extra
+            ? `This address looks like "${cc.real}" with extra letters added. Fake copies of popular sites often spread viruses.`
             : `This address is a copy of "${cc.real}" with ${cc.dist === 1 ? "one letter" : "two letters"} changed. Fake copies of popular sites often spread viruses or steal accounts.`,
           cc.dist === 0
             ? `Kjo faqe kopjon emrin e "${cc.real}" por është faqe tjetër.`
@@ -367,6 +371,38 @@ const TWO_PART_TLDS = [
     return { score: total(signals), signals };
   }
 
+  const FREE_MAIL = ["gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "yahoo.com", "icloud.com",
+    "aol.com", "proton.me", "protonmail.com", "gmx.com", "mail.com", "yandex.com"];
+
+  /** Check who an email says it's from vs the address it really came from. */
+  function analyzeSender(name, email) {
+    const signals = [];
+    email = (email || "").toLowerCase().trim();
+    const domain = email.split("@")[1] || "";
+    if (!domain) return { score: 0, signals, domain };
+    const normName = normalize(name || "");
+    for (const brand of Object.keys(BRANDS)) {
+      if (brand.length < 4 && !new RegExp("\\b" + brand + "\\b", "i").test(name || "")) continue;
+      if (normName.includes(brand) && !isOfficial(brand, domain)) {
+        signals.push(sig("fake_sender_" + brand, 55,
+          `This email says it's from ${cap(brand)}, but it was really sent from "${email}", which is NOT ${cap(brand)}.`,
+          `Ky email thotë se është nga ${cap(brand)}, por në fakt u dërgua nga "${email}", që NUK është ${cap(brand)}.`));
+        break;
+      }
+    }
+    if (!signals.length && FREE_MAIL.includes(registrableDomain(domain)) &&
+        /(bank|banka|support|security|account|billing|delivery|customs|tax|police|team)/i.test(name || ""))
+      signals.push(sig("free_mail_official", 30,
+        `This email pretends to be from an official team ("${name}") but was sent from a free personal address.`,
+        `Ky email shtiret si nga një ekip zyrtar ("${name}") por u dërgua nga një adresë personale falas.`));
+    // Copycat / look-alike sender address (e.g. paypa1-support.com)
+    const asSite = analyzeUrl("https://" + domain + "/");
+    for (const x of asSite.signals)
+      if (/^(lookalike_|brand_in_fake_domain_|copycat_|punycode)/.test(x.id))
+        signals.push({ ...x, id: "sender_" + x.id, en: "The sender's address: " + x.en, sq: "Adresa e dërguesit: " + x.sq });
+    return { score: total(signals), signals, domain };
+  }
+
   function total(signals) {
     return Math.min(100, signals.reduce((s, x) => s + x.weight, 0));
   }
@@ -379,7 +415,7 @@ const TWO_PART_TLDS = [
   // 0-24 fine, 25-59 suspicious (ask AI), 60+ dangerous
   const THRESHOLDS = { suspicious: 25, danger: 60 };
 
-  const api = { analyzeUrl, analyzePage, analyzeFileName, registrableDomain, isTrusted, THRESHOLDS, editDistance };
+  const api = { analyzeUrl, analyzePage, analyzeFileName, analyzeSender, registrableDomain, isTrusted, THRESHOLDS, editDistance };
   root.HoldUpRules = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

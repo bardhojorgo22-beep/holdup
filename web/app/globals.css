@@ -79,3 +79,7 @@ footer { padding: 40px 0 60px; color: var(--muted); font-size: 15px; border-top:
 .linkMeta { color: var(--muted); font-size: 15px; }
 .link ul { margin: 6px 0 0; padding-left: 20px; font-size: 15px; }
 @media (max-width: 560px) { .thumb { width: 64px; } .verdictRow { gap: 12px; } }
+
+.orText { text-align: center; color: var(--muted); font-size: 15px; margin: 16px 0 10px; }
+.checker textarea { flex: 1; min-width: 240px; padding: 14px 16px; border-radius: 12px; border: 2px solid var(--line); background: #0a0c10; color: var(--text); font-size: 17px; font-family: inherit; resize: vertical; }
+.hint { margin-top: 16px; background: #13233f; border: 1px solid #2b4a7a; border-radius: 12px; padding: 12px 14px; font-size: 16px; }

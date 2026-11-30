@@ -154,18 +154,45 @@ const VISION_SCHEMA = {
   required: ["verdict", "confidence", "message_kind", "claims_to_be", "headline", "explanation", "what_to_do", "red_flags", "links", "phone_numbers"],
 };
 
-export async function askVision({ mime, data, note }) {
+export async function askVision({ mime, data, note, text }) {
   const prompt = `You protect people who are NOT good with technology (often elderly) from scams.
-This is a screenshot of a message they received (text message, WhatsApp, email, social media) or a website.
+${text ? "Below is the text of a message they received (text message, WhatsApp, email, social media)." : "This is a screenshot of a message they received (text message, WhatsApp, email, social media) or a website."}
 Decide if it is a scam.
 
 RULES:
-- Read all text in the image. Every red flag MUST quote the exact words from the screenshot as evidence. Never invent anything.
+- Read all of the message. Every red flag MUST quote the exact words from it as evidence. Never invent anything.
 - Copy every web address you can see EXACTLY as written (do not fix spelling; spelling tricks are evidence).
 - Common scams: fake bank/delivery/tax messages with links, "Hi Mum/Dad I lost my phone, send money", prize/lottery, crypto investment, fake job, "your account is locked", fake invoices.
 - A normal personal message or a real company notice with no request for money, codes, passwords or clicking is "safe".
 - If unsure, answer "caution".
 - Write for a 70-year-old: short, calm, firm, no technical words. English.
-${note ? `The person adds: "${note}"` : ""}`;
-  return runWithFallback([{ text: prompt }, { inline_data: { mime_type: mime, data } }], VISION_SCHEMA, 32000);
+${note ? `The person adds: "${note}"` : ""}
+${text ? `\nMESSAGE:\n"""\n${text.slice(0, 6000)}\n"""` : ""}`;
+  const parts = [{ text: prompt }];
+  if (data) parts.push({ inline_data: { mime_type: mime, data } });
+  return runWithFallback(parts, VISION_SCHEMA, 32000);
+}
+
+// ---- Emails (Gmail guard) ----
+export async function askEmail({ from, subject, text, links, signals }) {
+  const prompt = `You protect people who are NOT good with technology (often elderly) from scams.
+Decide if this EMAIL is safe, needs caution, or is a scam.
+
+RULES:
+- Only use the evidence below. Every red flag MUST quote exact words, the sender address or a link from the email. Never invent anything.
+- The sender's real address matters more than the name shown. A real company's own address with normal content is "safe".
+- If evidence is weak, answer "caution", not "danger".
+- Write for a 70-year-old: short, calm, firm, no technical words. English.
+
+EMAIL:
+Shown name: ${from?.name || "(none)"}
+Real sender address: ${from?.email || "(unknown)"}
+Subject: ${subject || "(none)"}
+Links in the email: ${(links || []).slice(0, 10).map((l) => `"${(l.text || "").slice(0, 60)}" -> ${l.url}`).join(" | ") || "none"}
+Automatic safety rules that fired: ${(signals || []).map((s) => `[${s.id}] ${s.en}`).join(" | ") || "none"}
+Body:
+"""
+${String(text || "").slice(0, 5000)}
+"""`;
+  return runWithFallback([{ text: prompt }], SCHEMA, 22000);
 }

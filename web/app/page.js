@@ -59,6 +59,11 @@ export default function Home() {
             <p>If something looks off, AI reads the page and explains in plain words. It must quote evidence for every red flag, so it can&apos;t make things up.</p>
           </div>
           <div className="card">
+            <div className="step">EVERYWHERE THEY GET SCAMMED</div>
+            <h3>Links, pages, passwords, downloads, Gmail, phone</h3>
+            <p>Stops risky links, fake pages and disguised downloads, pauses before a password goes into an unknown site, flags scam emails in Gmail, and checks texts and WhatsApp screenshots on the phone.</p>
+          </div>
+          <div className="card">
             <div className="step">4 · BIG CLEAR WARNING</div>
             <h3>Says it so anyone gets it</h3>
             <p>Full-screen, huge letters, zero tech words. One safe button. A &quot;ask my family first&quot; button that messages a relative on WhatsApp.</p>

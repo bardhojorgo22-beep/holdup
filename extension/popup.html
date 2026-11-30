@@ -8,7 +8,11 @@
     header img { width: 34px; height: 34px; }
     header b { font-size: 20px; font-weight: 900; } header b span { color: #ff3b3b; }
     main { padding: 14px 18px 18px; }
-    .status { font-size: 15px; padding: 10px 12px; border-radius: 10px; background: #0c2418; border: 1px solid #2fd27a; margin-bottom: 14px; }
+    .status { font-size: 16px; font-weight: 700; padding: 12px 14px; border-radius: 12px; background: #0c2418; border: 1px solid #2fd27a; margin-bottom: 14px; }
+    .count { font-size: 34px; font-weight: 900; color: #fff; line-height: 1; }
+    .countLbl { font-size: 13px; color: #9aa3b5; margin-bottom: 14px; }
+    .btn { display: block; text-align: center; background: #ff3b3b; color: #fff; text-decoration: none; font-weight: 800; padding: 11px; border-radius: 10px; margin-top: 14px; font-size: 14px; }
+    .btn.ghost { background: #161a23; border: 1px solid #262c3a; }
     .status.off { background: #2a0d0f; border-color: #ff3b3b; }
     label { display: block; font-size: 13px; color: #9aa3b5; margin: 12px 0 4px; }
     input, select { width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid #262c3a; background: #0a0c10; color: #fff; font-size: 14px; box-sizing: border-box; }
@@ -21,9 +25,11 @@
   </style>
 </head>
 <body>
-  <header><img src="icons/48.png" alt="" /><b>HOLD<span>UP</span></b></header>
+  <header><img src="icons/48.png" alt="" /><b>HOLD<span>UP</span></b><small style="margin-left:auto;color:#9aa3b5">v3.0</small></header>
   <main>
     <div id="status" class="status"></div>
+    <div class="count" id="count">0</div>
+    <div class="countLbl">scams stopped on this browser</div>
     <div class="toggle"><span id="lblOn">Protection on</span><input type="checkbox" id="enabled" /></div>
 
     <label id="lblLang">Language</label>
@@ -42,7 +48,8 @@
     </details>
 
     <div class="saved" id="saved"></div>
-    <a id="demo" href="#" target="_blank">Try it on the demo scams →</a>
+    <a id="demo" class="btn" href="#" target="_blank">Try it on the demo scams</a>
+    <a id="check" class="btn ghost" href="#" target="_blank">📱 Check a text or WhatsApp screenshot</a>
   </main>
   <script src="popup.js"></script>
 </body>
