@@ -11,6 +11,10 @@
   let overlayOpen = false;
 
   const send = (msg) => new Promise((res) => chrome.runtime.sendMessage(msg, res));
+  // Some pages (sandboxed files, some embeds) don't allow sessionStorage at all: never crash on them.
+  const memory = new Map();
+  const ssGet = (k) => { try { return sessionStorage.getItem(k); } catch { return memory.get(k) || null; } };
+  const ssSet = (k, v) => { try { sessionStorage.setItem(k, v); } catch { memory.set(k, v); } };
 
   // ---------- 1. Links: check BEFORE they open ----------
   document.addEventListener("click", onClick, true);
@@ -86,7 +90,7 @@
   async function scanPage() {
     if (!S.enabled || overlayOpen || scanned) return;
     const pageKey = "holdup-page-ok-" + location.origin + location.pathname;
-    if (sessionStorage.getItem(pageKey)) return;
+    if (ssGet(pageKey)) return;
     if (R.isTrusted(location.hostname)) return; // well-known sites (Google, YouTube…): search results talk about scams all the time
     const f = pageFeatures();
     const u = R.analyzeUrl(location.href);
@@ -98,7 +102,7 @@
     // Checked quietly in the background: you only see something if there's a problem.
     const shot = await send({ type: "capture" });
     const res = await send({ type: "analyze", url: location.href, page: { ...f, screenshot: shot || undefined } });
-    if (!res || res.verdict === "safe") { sessionStorage.setItem(pageKey, "1"); return; } // only THIS page, not the whole site
+    if (!res || res.verdict === "safe") { ssSet(pageKey, "1"); return; } // only THIS page, not the whole site
     if (overlayOpen) return;
     send({ type: "blocked", host: location.hostname, kind: res.ai?.scamType && res.ai.scamType !== "none" ? res.ai.scamType : "page" });
     showWarning(res, {
@@ -108,7 +112,7 @@
         if (history.length > 1) history.back();
         else send({ type: "goSafe" });
       },
-      onContinue: () => { sessionStorage.setItem(pageKey, "1"); sessionStorage.setItem("holdup-pw-ok-" + location.hostname, "1"); closeOverlay(); },
+      onContinue: () => { ssSet(pageKey, "1"); ssSet("holdup-pw-ok-" + location.hostname, "1"); closeOverlay(); },
     });
   }
 
@@ -119,7 +123,7 @@
   document.addEventListener("keydown", async (e) => {
     const el = e.target;
     if (!S.enabled || guarding || overlayOpen || !(el instanceof HTMLInputElement) || el.type !== "password") return;
-    if (sessionStorage.getItem(okKey()) || R.isTrusted(location.hostname)) return;
+    if (ssGet(okKey()) || R.isTrusted(location.hostname)) return;
     if (["Tab", "Shift", "Control", "Alt", "Meta", "Escape"].includes(e.key)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -130,7 +134,7 @@
     const res = await send({ type: "analyze", url: location.href, page: { ...pageFeatures(), screenshot: shot || undefined } });
     guarding = false;
     if (!res || res.verdict === "safe") {
-      sessionStorage.setItem(okKey(), "1");
+      ssSet(okKey(), "1");
       closeOverlay();
       el.focus();
       return;
@@ -140,7 +144,7 @@
       kind: "password",
       host: location.hostname,
       onSafe: () => { if (history.length > 1) history.back(); else send({ type: "goSafe" }); },
-      onContinue: () => { sessionStorage.setItem(okKey(), "1"); closeOverlay(); el.focus(); },
+      onContinue: () => { ssSet(okKey(), "1"); closeOverlay(); el.focus(); },
     });
   }, true);
 
