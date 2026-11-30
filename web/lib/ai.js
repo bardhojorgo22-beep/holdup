@@ -2,7 +2,7 @@
 // The AI must point to evidence for every red flag, so it can't just make things up.
 
 // Tried in order: if one is busy/unavailable, the next one is used.
-const MODELS = [process.env.GEMINI_MODEL || "gemini-3.8-flash", "gemini-flash-latest", "gemini-flash-lite-latest"]
+const MODELS = [process.env.GEMINI_MODEL || "gemini-flash-lite-latest", "gemini-flash-lite-latest", "gemini-3.8-flash"]
   .filter((m, i, a) => m && a.indexOf(m) === i);
 
 const SCHEMA = {

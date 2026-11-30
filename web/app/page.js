@@ -53,7 +53,7 @@ export default function Home() {
           <div className="card">
             <div className="step">4 · BIG CLEAR WARNING</div>
             <h3>Says it so anyone gets it</h3>
-            <p>Full-screen, huge letters, English or Shqip. One safe button. A &quot;ask my family first&quot; button that messages a relative on WhatsApp.</p>
+            <p>Full-screen, huge letters, zero tech words. One safe button. A &quot;ask my family first&quot; button that messages a relative on WhatsApp.</p>
           </div>
         </div>
       </section>

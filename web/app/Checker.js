@@ -14,7 +14,7 @@ const T = {
 
 export default function Checker() {
   const [url, setUrl] = useState("");
-  const [lang, setLang] = useState("en");
+  const lang = "en";
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState(null);
   const [err, setErr] = useState("");
@@ -45,10 +45,6 @@ export default function Checker() {
     <div>
       <form className="checker" onSubmit={check}>
         <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={t.placeholder} aria-label="Link to check" />
-        <select value={lang} onChange={(e) => setLang(e.target.value)} aria-label="Language">
-          <option value="en">English</option>
-          <option value="sq">Shqip</option>
-        </select>
         <button className="btn primary" disabled={busy}>{busy ? t.checking : t.check}</button>
       </form>
       {err && <p style={{ color: "var(--red)" }}>{err}</p>}

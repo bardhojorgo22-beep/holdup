@@ -3,7 +3,6 @@
 **A browser guardian for parents, grandparents and anyone who isn't a computer person.**
 When someone is about to open a fake bank page, a "your PC has a virus, call this number" scam,
 or a program disguised as a PDF, HoldUp steps in with one huge, clear message: **STOP.**
-English and Albanian (Shqip).
 
 Built solo for **SLAY HACKS 2026**.
 
@@ -16,7 +15,7 @@ that do exist are small, technical, and easy to click past.
 ## How it works
 1. **Instant safety rules (no AI):** look-alike names (`paypa1.com`), a link that *says* one site but goes
    to another, fake login pages for brands on the wrong website, "call this number" virus scares,
-   prize/package-fee scams, programs disguised as documents (`Invoice.pdf.exe`). Includes Albanian brands and phrases.
+   prize/package-fee scams, programs disguised as documents (`Invoice.pdf.exe`).
 2. **Fact check:** looks up how old the website is (public RDAP registry). Scam sites are usually days old.
 3. **AI, only when needed:** if the rules find something, Gemini reads the page text and explains the trick in
    plain words. **Every red flag must quote evidence** from the page, so it can't invent reasons.

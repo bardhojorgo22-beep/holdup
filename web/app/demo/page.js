@@ -31,7 +31,7 @@ export default function Demo() {
       <div style={box}><a style={a} href="/demo/bank">Open: fake bank login</a></div>
       <div style={box}><a style={a} href="/demo/virus">Open: fake virus warning</a></div>
       <div style={box}><a style={a} href="/demo/prize">Open: fake prize giveaway</a></div>
-      <div style={box}><a style={a} href="/demo/package">Open: fake package fee (in Albanian)</a></div>
+      <div style={box}><a style={a} href="/demo/package">Open: fake package delivery fee</a></div>
 
       <h2>Normal links (should NOT be stopped)</h2>
       <div style={box}><a style={a} href="https://en.wikipedia.org/wiki/Phishing">Wikipedia article</a> · <a style={a} href="https://www.google.com">Google</a></div>
