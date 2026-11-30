@@ -94,12 +94,16 @@ export async function POST(req) {
   }
 
   // 4. Combine
+  // "Hard evidence": facts about the address itself that the AI can't judge from the page content.
+  const HARD = ["lookalike_", "brand_in_fake_domain_", "copycat_", "mismatched_link", "punycode", "at_trick",
+    "domain_not_registered", "double_extension", "tech_support_scam", "fake_login_"];
+  const hardHit = signals.some((s) => HARD.some((h) => s.id.startsWith(h)) && s.weight >= 40);
   const rank = { safe: 0, caution: 1, danger: 2 };
   let verdict = ai?.verdict || ruleVerdict;
   let disagreement = false;
   if (ai && trusted && ai.verdict === "safe") {
     verdict = "safe"; // well-known site and the AI agrees: never scare people on Google/YouTube
-  } else if (ai && ruleScore >= Rules.THRESHOLDS.danger && ai.verdict === "safe") {
+  } else if (ai && (ruleScore >= Rules.THRESHOLDS.danger || hardHit) && ai.verdict === "safe") {
     verdict = "caution"; // strong rule hit; don't let the AI wave it through
     disagreement = true;
   }
